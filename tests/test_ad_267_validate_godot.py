@@ -105,8 +105,15 @@ class ValidateGodotCompactTest(unittest.TestCase):
         with mock.patch.dict(os.environ, environ), mock.patch.object(self.mod, "needs_import", return_value=False), \
                 mock.patch.object(sys, "argv", ["validate_godot.py", "--godot", str(self.fake), *flags]), \
                 contextlib.redirect_stdout(buf):
-            rc = self.mod.main()
+            try:
+                rc = self.mod.main()
+            except SystemExit as exc:
+                self.fail(f"validate_godot exited via SystemExit({exc.code}) for flags {flags}: {buf.getvalue()}")
         return rc, buf.getvalue()
+
+    def failures_section(self, out):
+        self.assertIn("FAILURES", out)
+        return out[out.index("FAILURES"):]
 
     def test_ad_267_a_default_output_is_compact_one_line_per_stage(self):
         rc, out = self.run_validate()
@@ -123,8 +130,7 @@ class ValidateGodotCompactTest(unittest.TestCase):
     def test_ad_267_b_failures_section_lists_every_failed_stage(self):
         rc, out = self.run_validate(env={"FAKE_GODOT_FAIL": "run_ui_smoke.gd:0,run_tests.gd:1"})
         self.assertEqual(rc, 1)
-        self.assertIn("FAILURES", out)
-        section = out[out.index("FAILURES"):]
+        section = self.failures_section(out)
         self.assertIn("M3 vertical slice UI smoke", section)
         self.assertIn("Deterministic test suite", section)
         self.assertIn("M3 UI PASS", section)
@@ -141,7 +147,7 @@ class ValidateGodotCompactTest(unittest.TestCase):
     def test_ad_267_b_failures_log_excerpt_is_capped(self):
         rc, out = self.run_validate(env={"FAKE_GODOT_FAIL": "run_tests.gd:1", "FAKE_GODOT_LONG": "1"})
         self.assertEqual(rc, 1)
-        section = out[out.index("FAILURES"):]
+        section = self.failures_section(out)
         self.assertIn("SCRIPT ERROR", section)
         self.assertLess(len(section.splitlines()), 80, section)
         self.assertLess(len(out.splitlines()), 110)
@@ -149,8 +155,7 @@ class ValidateGodotCompactTest(unittest.TestCase):
     def test_ad_267_b_timeout_reason(self):
         rc, out = self.run_validate("--timeout", "2", env={"FAKE_GODOT_SLEEP": "run_tests.gd"})
         self.assertEqual(rc, 1)
-        self.assertIn("FAILURES", out)
-        section = out[out.index("FAILURES"):]
+        section = self.failures_section(out)
         self.assertIn("Deterministic test suite", section)
         self.assertRegex(section, r"(?i)timeout|timed out")
 
@@ -172,7 +177,7 @@ class ValidateGodotCompactTest(unittest.TestCase):
         self.assertEqual(self.run_validate("--timeout", "5", env={"AD_VALIDATE_TIMEOUT": "abc"})[0], 0)
         rc, out = self.run_validate(env={"AD_VALIDATE_TIMEOUT": "2", "FAKE_GODOT_SLEEP": "run_ui_smoke.gd"})
         self.assertEqual(rc, 1)
-        self.assertRegex(out[out.index("FAILURES"):], r"(?i)timeout|timed out")
+        self.assertRegex(self.failures_section(out), r"(?i)timeout|timed out")
         self.log.unlink(missing_ok=True)
         self.assertEqual(self.run_validate()[0], 0)
         calls = [json.loads(l) for l in self.log.read_text().splitlines()]
@@ -197,7 +202,7 @@ class ValidateGodotCompactTest(unittest.TestCase):
         rc, out = self.run_validate(env={"FAKE_GODOT_FAIL": "run_ui_smoke.gd:1"})
         self.assertEqual(rc, 1)
         self.assertIn("FAILURES", out)
-        self.assertNotIn("Negative failure probe", out[out.index("FAILURES"):])
+        self.assertNotIn("Negative failure probe", self.failures_section(out))
 
 
 if __name__ == "__main__":
