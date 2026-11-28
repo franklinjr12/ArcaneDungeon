@@ -47,7 +47,7 @@ func _configs(t) -> void:
 	for entry in s.data["enemies"]["cistern_slimelet"]["behaviours"]:
 		ids.append(entry["id"])
 	t.check(not ids.has("split_on_death"),"AD-139 slimelet does not split (no recursion)")
-	t.check(int(s.data["enemies"]["drowned_acolyte"]["telegraph_ticks"]) >= 40,"AD-139 acolyte telegraph >= 40 ticks")
+	t.check(int(s.data["enemies"]["drowned_acolyte"]["telegraph_ticks"]) >= 18 and int(s.data["enemies"]["drowned_acolyte"]["telegraph_ticks"]) <= 36,"AD-139 acolyte telegraph in 18-36 ticks (AD-272 readable window)")
 
 func _split_run() -> Array:
 	var s = Session.new(139,"empty",0)

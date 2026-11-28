@@ -7,7 +7,7 @@ const Room = preload("res://world/room_template.gd")
 const EnemyAffinity = preload("res://ui/enemy_affinity.gd")
 
 const KINDS := {"ghoul_stalker":{"offset":Vector2(100,0),"telegraph":50,"recovery":45,"damage":14.0},
-	"riptide_leaper":{"offset":Vector2(200,0),"telegraph":55,"recovery":50,"damage":16.0}}
+	"riptide_leaper":{"offset":Vector2(200,0),"telegraph":36,"recovery":50,"damage":16.0}}
 
 func run(t) -> void:
 	_data(t)
@@ -56,7 +56,7 @@ func _data(t) -> void:
 	var gp: Dictionary = g["behaviours"][1]
 	var lp: Dictionary = l["behaviours"][1]
 	t.check(g["hp"] == 70 and g["move_speed"] == 300 and g["telegraph_ticks"] == 50 and g["recovery_ticks"] == 45 and g["damage"] == 14,"AD-197 ghoul stalker spec values")
-	t.check(l["hp"] == 80 and l["move_speed"] == 280 and l["telegraph_ticks"] == 55 and l["recovery_ticks"] == 50 and l["damage"] == 16 and lp["slam_radius"] == 70,"AD-197 riptide leaper spec values")
+	t.check(l["hp"] == 80 and l["move_speed"] == 280 and l["telegraph_ticks"] == 36 and l["recovery_ticks"] == 50 and l["damage"] == 16 and lp["slam_radius"] == 70,"AD-197 riptide leaper spec values")
 	t.equal(g["channel_resistances"],{"fire":-0.5},"AD-197 ghoul weak to Fire")
 	t.equal(l["channel_resistances"],{"cold":-0.5},"AD-197 leaper weak to Cold")
 	t.check(gp["swipe_radius"] == 30*2 and gp["swipe_arc_degrees"] == 120,"AD-197 ghoul swipe matches the art (60 radius, 120 degrees)")
