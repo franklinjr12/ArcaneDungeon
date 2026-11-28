@@ -51,7 +51,7 @@
     "telegraph_radius": 190
   },
   "merchant": {
-    "rune_price": 40,
+    "rune_price": 50,
     "max_hp_upgrade_price": 35,
     "max_hp_upgrade_amount": 25,
     "stock_numeric_upgrade": "max_hp"
