@@ -1988,3 +1988,17 @@ func _consume_hit_stop() -> void:
 	sim.hit_stop_ms = 0
 	if ms > 0 and not ReduceMotion.flashes_reduced(_settings,flow.session):
 		_hit_stop_until_usec = Time.get_ticks_usec()+ms*1000
+	# AD-273: player hits -> data-driven hit stop + shake (both 0 under reduce motion); the longest request wins.
+	var hf: Dictionary = flow.session.data.get("feel",{}).get("hit_feedback",{})
+	var stop_ms := 0
+	var shake_ms := 0
+	for ev in sim.hit_events:
+		var fb := ReduceMotion.hit_feedback(hf,float(ev["damage"]),bool(ev["kill"]),_settings,flow.session)
+		stop_ms = maxi(stop_ms,int(fb["hit_stop_ms"]))
+		shake_ms = maxi(shake_ms,int(fb["shake_ms"]))
+	sim.hit_events.clear()
+	var now := Time.get_ticks_usec()
+	if stop_ms > 0:
+		_hit_stop_until_usec = maxi(_hit_stop_until_usec,now+stop_ms*1000)
+	if shake_ms > 0:
+		arena_canvas.hit_shake_until_usec = maxi(arena_canvas.hit_shake_until_usec,now+shake_ms*1000)

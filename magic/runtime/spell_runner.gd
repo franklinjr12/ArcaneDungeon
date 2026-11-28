@@ -40,6 +40,8 @@ var resonance_popups: Array = []
 ## AD-257: named combo popups {id,label,tick,position}; hit_stop_ms is the latest combo's UI-only freeze request (sim never reads it).
 var combo_popups: Array = []
 var hit_stop_ms := 0
+## AD-273: UI-only player-hit events {damage,kill} landed this step; the run controller drains it (sim never reads it).
+var hit_events: Array = []
 var active: Array = []
 var visuals: Array = []
 var recent_damage: Array = []
@@ -110,6 +112,7 @@ func reset(run_seed: int = -1) -> void:
 	resonance_popups.clear()
 	combo_popups.clear()
 	hit_stop_ms = 0
+	hit_events.clear()
 	active.clear()
 	visuals.clear()
 	recent_damage.clear()
@@ -782,6 +785,8 @@ func _hit(event: Dictionary, detail: Dictionary) -> void:
 	var quill_step: bool = target.alive() and _quill_crossed(target)
 	total_hit_count += 1
 	_track_damage(float(result["damage"]))
+	if int(ctx["team"]) == actor.team and target.team != actor.team and float(result["damage"]) > 0.0:
+		hit_events.append({"damage":float(result["damage"]),"kill":was_alive and not target.alive()})
 	if result.has("knockback"):
 		target.impulse += push*float(result["knockback"]["force"])
 	if trace.enabled:
