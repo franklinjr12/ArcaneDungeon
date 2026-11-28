@@ -135,6 +135,10 @@ run.summary.ink,Ink earned +%d (total %d)
 run.btn.retry,Retry same seed
 run.btn.new_seed,New seed
 run.btn.title,Title
+run.btn.run_again,Run again
+run.death_card.cause,Slain by %s
+run.death_card.cause_unknown,Slain by an unknown foe
+run.death_card.room,Room %d reached
 run.btn.scriptorium,Scriptorium
 run.notice.retry,Retry same seed: currencies / runes reset
 run.notice.new_seed,New seed: currencies / runes reset

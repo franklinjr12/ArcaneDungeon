@@ -49,7 +49,7 @@ func run(t) -> void:
 	viewport.add_child(scene)
 	var f = scene.flow
 	if f.prelude:
-		scene._dev_skip_room() if scene.has_method("_dev_skip_room") else scene._skip_desk()
+		f.finish_prelude(true)
 	_die(f)
 	scene._redraw_panel()
 	t.check(scene.summary_overlay.visible,"AD-269 death card shown")
@@ -68,9 +68,6 @@ func run(t) -> void:
 	t.equal(scene.death_card_remaining_ms(),0,"AD-269 card expires")
 	scene._redraw_panel()
 	t.check(scene.summary_new_seed_button.has_focus(),"AD-269 Run again still focused after the card")
-	var ev := InputEventAction.new()
-	ev.action = "ui_accept"
-	ev.pressed = true
 	scene.summary_new_seed_button.emit_signal("pressed")
 	t.equal(f.state,"fighting","AD-269 one press starts the new run in control")
 	t.check(not f.prelude,"AD-269 run again skips the Sigil Desk")
