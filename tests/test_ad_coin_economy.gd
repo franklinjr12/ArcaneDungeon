@@ -13,7 +13,10 @@ var _cache: Array = []
 func _initialize() -> void:
 	var t := TestContext.new()
 	run(t)
-	print("TEST SUMMARY: %d passed / %d failed" % [t.passed, t.failed])
+	if t.failed > 0:
+		print("TEST SUMMARY: %d passed / %d failed" % [t.passed, t.failed])
+	else:
+		print("TEST SUMMARY: %d passed, all OK" % t.passed)
 	for failure in t.failures:
 		printerr("FAILED: ", failure)
 	quit(1 if t.failed > 0 else 0)
