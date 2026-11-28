@@ -17,6 +17,9 @@ const HitFlashOverlay = preload("res://ui/vfx/hit_flash_overlay.gd")
 const VfxData = preload("res://ui/vfx/vfx_data.gd")
 var session
 var settings = null
+## AD-273: real-time end of the player-hit screen shake (set by the run controller; 0 under reduce motion).
+var hit_shake_until_usec := 0
+var _flash_starts: Array = []
 var hover := Vector2(440,440)
 var show_debug := false
 ## AD-065 debug hitbox overlay colour (sim radii, not art).
@@ -73,7 +76,12 @@ func camera_offset() -> Vector2:
 		arena.get_center().x-view.x/2.0 if view.x >= arena.size.x else clampf(camera.x-view.x/2.0,arena.position.x,arena.end.x-view.x),
 		arena.get_center().y-view.y/2.0 if view.y >= arena.size.y else clampf(camera.y-view.y/2.0,arena.position.y,arena.end.y-view.y)
 	)
-	return base+ReduceMotion.shake_offset(settings,session.player.hit_flash,session.sim.clock.tick)
+	var shake := ReduceMotion.shake_offset(settings,session.player.hit_flash,session.sim.clock.tick)
+	var now := Time.get_ticks_usec()
+	if now < hit_shake_until_usec:
+		var hf: Dictionary = session.data.get("feel",{}).get("hit_feedback",{})
+		shake += ReduceMotion.hit_shake_offset(hf,settings,session,1,int(now/16667))
+	return base+shake
 
 func world_from_local(point: Vector2) -> Vector2:
 	return point+camera_offset()
@@ -126,6 +134,7 @@ func _draw() -> void:
 	if _anim_session != session:
 		_anim_session = session
 		_anim_memo = {"actors":{}}
+		_flash_starts = []
 	var mage = session.sim.actor
 	var at: Vector2 = mage.position-offset
 	var tick_seg := aim_tick_segment(at,hover-offset)
@@ -140,7 +149,7 @@ func _draw() -> void:
 	var mage_tint := ReduceMotion.hurt_tint(reduced,session.player.hit_flash)
 	var mage_anim := _mage_anim(mage,tick,player_velocity,mage_hurt)
 	var flash_entries: Array = []
-	var flash_total := int(VfxData.hit_flash_cfg().get("ticks",0))
+	var flash_total := ReduceMotion.flash_ticks(_flash_cfg(),int(VfxData.hit_flash_cfg().get("ticks",0)))
 	var mage_entry := mage_flash_entry(reduced,at,tick,mage_motion,mage_anim)
 	if not mage_entry.is_empty():
 		flash_entries.append(mage_entry)
@@ -183,7 +192,7 @@ func _draw() -> void:
 				Art.entity(self,art_kind,enemy_at,tick,movement,false,false,not target.alive(),enemy_mod,enemy_anim)
 		elif tick-dissolved < 20 or target.alive():
 			Art.entity(self,art_kind,enemy_at,tick,movement,enemy.state=="windup",false,not target.alive(),enemy_mod)
-		var hit_at = _anim_memo["actors"].get(target.id,{}).get("hit")
+		var hit_at = _anim_memo["actors"].get(target.id,{}).get("flash")
 		if hit_at != null and target.alive() and not enemy_anim.is_empty():
 			var enemy_flash := ReduceMotion.hit_flash_strength(reduced,flash_total-(tick-int(hit_at)),flash_total)
 			if enemy_flash > 0.0:
@@ -381,6 +390,9 @@ func _art_kind(enemy) -> String:
 				return Art.summon_art_kind(boss.tuning,enemy.kind)
 	return enemy.kind
 
+func _flash_cfg() -> Dictionary:
+	return session.data.get("feel",{}).get("hit_feedback",{}) if session != null else {}
+
 func _enemy_anim(enemy, mage, tick: int, movement: Vector2, art_kind: String = "") -> Dictionary:
 	var kind: String = enemy.kind if art_kind == "" else art_kind
 	if not Art.actor_has_tag(kind,"idle_side"):
@@ -392,6 +404,12 @@ func _enemy_anim(enemy, mage, tick: int, movement: Vector2, art_kind: String = "
 		memos[target.id] = {"seen":tick,"hp":target.health.current,"phase":enemy.phase if warden else 1}
 	var e: Dictionary = memos[target.id]
 	if target.health.current < float(e["hp"]):
+		# AD-273: enemy flashes are rate-capped (flash_max_per_sec); a blocked hit still plays its hit animation tag.
+		var hf: Dictionary = _flash_cfg()
+		if ReduceMotion.flash_allowed(hf,_flash_starts,tick):
+			_flash_starts.append(tick)
+			e["flash"] = tick
+		_flash_starts = _flash_starts.filter(func(s): return tick-int(s) < 60)
 		e["hit"] = tick
 	e["hp"] = target.health.current
 	if warden:

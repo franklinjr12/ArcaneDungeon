@@ -679,5 +679,18 @@
     "melt": {"label": "MELT!", "reaction": "fire_thaw_steam", "apply": "wet", "bonus_damage_scale": 1.0, "hit_stop_ms": 60},
     "freeze": {"label": "FREEZE!", "reaction": "wet_cold_freeze", "hit_stop_ms": 50},
     "balance": {"min_ratio": 1.6}
+  },
+  "feel": {
+    "hit_feedback": {
+      "_note": "[PROPOSED FOR PROTOTYPE] AD-273 presentation-only hit feedback; reduce motion (screen_shake off or reduce flashes) zeroes hit stop and shake.",
+      "hit_stop_ms_normal": 70,
+      "hit_stop_ms_kill": 120,
+      "shake_ms_big": 250,
+      "shake_ms_kill": 350,
+      "big_hit_damage": 24.0,
+      "flash_ms": 80,
+      "flash_max_per_sec": 3,
+      "shake_px": 3.0
+    }
   }
 }

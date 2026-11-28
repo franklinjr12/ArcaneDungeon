@@ -1,9 +1,19 @@
-extends RefCounted
+extends SceneTree
 ## AD-083: reduce flash / reduce shake are honoured by every shake and flash source.
 const RM = preload("res://ui/reduce_motion.gd")
 const SettingsData = preload("res://game/core/settings.gd")
 const Canvas = preload("res://ui/combat_canvas.gd")
 const Flow = preload("res://world/run_flow.gd")
+const TestContext = preload("res://tests/test_context.gd")
+
+## AD-273: standalone entry (godot --script) as well as run_tests.gd suite (AD-233 pattern).
+func _initialize() -> void:
+	var t := TestContext.new()
+	run(t)
+	print("TEST SUMMARY: %d passed / %d failed" % [t.passed, t.failed])
+	for failure in t.failures:
+		printerr("FAILED: ", failure)
+	quit(1 if t.failed > 0 else 0)
 
 class SessionStub:
 	var reduce_flashes := false

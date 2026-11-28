@@ -57,3 +57,38 @@ static func hit_flash_strength(reduced: bool, ticks_left: int, total: int) -> fl
 ## AD-149: reduce-shake (screen_shake off) also disables positional particle jitter / kick.
 static func particle_jitter_enabled(settings) -> bool:
 	return shake_enabled(settings)
+
+## AD-273: reduce motion = screen shake off OR reduce flashes; both disable hit stop and shake.
+static func motion_reduced(settings, session) -> bool:
+	return not shake_enabled(settings) or flashes_reduced(settings,session)
+
+## AD-273: hit feedback request {hit_stop_ms, shake_ms} for one player hit; `hf` is combat_tuning feel.hit_feedback. Presentation only.
+static func hit_feedback(hf: Dictionary, damage: float, kill: bool, settings, session) -> Dictionary:
+	if motion_reduced(settings,session) or hf.is_empty():
+		return {"hit_stop_ms":0,"shake_ms":0}
+	var stop := int(hf.get("hit_stop_ms_kill",0)) if kill else int(hf.get("hit_stop_ms_normal",0))
+	var shake := 0
+	if damage >= float(hf.get("big_hit_damage",INF)):
+		shake = int(hf.get("shake_ms_big",0))
+	if kill:
+		shake = maxi(shake,int(hf.get("shake_ms_kill",0)))
+	return {"hit_stop_ms":stop,"shake_ms":shake}
+
+## AD-273: true when another enemy flash may start at `tick`; at most flash_max_per_sec starts in the last 60 ticks.
+static func flash_allowed(hf: Dictionary, start_ticks: Array, tick: int) -> bool:
+	var recent := 0
+	for t in start_ticks:
+		if tick-int(t) < 60:
+			recent += 1
+	return recent < int(hf.get("flash_max_per_sec",3))
+
+## AD-273: enemy flash length in ticks from flash_ms (60 ticks/s), never above the vfx hit_flash ticks.
+static func flash_ticks(hf: Dictionary, vfx_ticks: int) -> int:
+	return mini(vfx_ticks,maxi(1,ceili(float(hf.get("flash_ms",100))*60.0/1000.0)))
+
+## AD-273: shake offset while `ticks_left` > 0; alternating-axis jitter with data amplitude.
+static func hit_shake_offset(hf: Dictionary, settings, session, ticks_left: int, tick: int) -> Vector2:
+	if ticks_left <= 0 or motion_reduced(settings,session):
+		return Vector2.ZERO
+	var amp := float(hf.get("shake_px",SHAKE_PX))
+	return Vector2(amp if tick % 2 == 0 else -amp,0.0)
