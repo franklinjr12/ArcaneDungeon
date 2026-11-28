@@ -203,3 +203,11 @@ TEST-WEAKENED review of the AD-258 diff (3 lines):
 3. tide `warn_ticks` >= 40 loosened to 18..36 -> RESTORED to 40.
 
 AD-258 constants changed by design call: telegraph maximum 40 ticks (accepted band 18..40, 0.3-0.67 s), and the skilled fight-length floor relaxed from 90 s to 60 s (band 60-180 s). All numbers are PROPOSED pending the next Franklin playtest.
+
+## AD-271 coin economy bench
+
+`coin_economy_bench.gd` plays the 10 `SEEDS` (20261022..20261031) with the 'average' policy in `coin_economy_play.gd` (shared with `tests/test_ad_coin_economy.gd`), twice for a determinism check, and prints BENCH_MD tables (coins earned, spent, merchant prices bought, Divine Statue offers used, coins left, left % of earned). Result and before/after tuning in `docs/benchmarks/coin_economy.md`.
+
+```
+/usr/local/bin/godot --headless --path . --script res://tests/bench/coin_economy_bench.gd
+```
