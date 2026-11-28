@@ -95,6 +95,7 @@ func reroll(run) -> Dictionary:
 	if run.currency < price:
 		return {"ok":false,"reason":"INSUFFICIENT_CURRENCY"}
 	run.currency -= price
+	run.record_coins_spent(price)
 	run.purchases.append(reroll_marker(run))
 	build(run,_all_ids,_excluded_ids)
 	return {"ok":true,"kind":"reroll","stock":stock.duplicate(true)}
@@ -134,6 +135,7 @@ func purchase(index: int, run) -> Dictionary:
 		if not held.can_add(str(item["artifact_id"])):
 			return {"ok":false,"reason":"ARTIFACT_LIMIT" if held.ids().size() >= Artifacts.max_held() else "ARTIFACT_DUPLICATE"}
 	run.currency -= int(item["price"])
+	run.record_coins_spent(int(item["price"]))
 	if item["kind"] == "rune":
 		run.unlock(item["rune_id"],0)
 	elif item["kind"] == "artifact":

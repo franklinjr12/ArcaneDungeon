@@ -511,9 +511,16 @@ func step(command: Dictionary = {}) -> Dictionary:
 			wet_ids.append(enemy)
 	session.step()
 	ticks_elapsed += 1
+	for hit in session.sim.damage_events:
+		run.record_damage(str(hit["element"]),float(hit["damage"]))
+	session.sim.damage_events.clear()
+	for combo_id in session.sim.combo_events:
+		run.record_combo(str(combo_id))
+	session.sim.combo_events.clear()
 	# AD-150: coins released by broken props join the run purse (props exist only in rooms whose layout lists them).
 	if session.env_props != null and session.env_props.pending_coins > 0:
 		run.currency += session.env_props.pending_coins
+		run.record_coins_earned(session.env_props.pending_coins)
 		session.env_props.pending_coins = 0
 		_cue("sfx.pickup.currency",session.sim.actor.position)
 	for enemy in wet_ids:
@@ -610,9 +617,11 @@ func _finish_combat() -> void:
 		reward_collected = true
 		reward_options.clear()
 	elif room.values["type"] == "boss":
-		run.currency += Difficulty.scale_i(int(config["boss_currency"]),"coin_rate",0)
+		var boss_coins: int = Difficulty.scale_i(int(config["boss_currency"]),"coin_rate",0)
 		if resonant_clear:
-			run.currency += Difficulty.scale_i(int(resonant_cfg["bonus_coins"]),"coin_rate",0)
+			boss_coins += Difficulty.scale_i(int(resonant_cfg["bonus_coins"]),"coin_rate",0)
+		run.currency += boss_coins
+		run.record_coins_earned(boss_coins)
 		_cue("sfx.pickup.currency",session.sim.actor.position)
 		reward_collected = true
 	else:
@@ -660,7 +669,9 @@ func summary() -> Dictionary:
 	return {"outcome":outcome,"seed":run.seed,"rooms_cleared":rooms_cleared,"kills":kills,
 		"ink_earned":ink_earned,"ticks":ticks_elapsed,"seconds":float(ticks_elapsed)/float(session.sim.clock.tick_rate),
 		"spells_used":spells_used,"reactions_triggered":run_log.reactions_triggered,
-		"elements_used":run_log.elements_used.size(),"spells_crafted":run_log.spells_crafted.size()}
+		"elements_used":run_log.elements_used.size(),"spells_crafted":run_log.spells_crafted.size(),
+		"damage_by_element":run.damage_by_element.duplicate(true),"combos_landed":run.combos_landed.duplicate(true),
+		"best_hit":run.best_hit,"coins_earned":run.coins_earned,"coins_spent":run.coins_spent}
 
 ## AD-269: how long the death card holds before "Run again" accepts a press (data: run_v2.json death_card_seconds).
 func death_card_seconds() -> float:
@@ -708,10 +719,12 @@ func choose_reward(index: int) -> Dictionary:
 		_attach_artifacts()
 	else:
 		run.currency += int(option["amount"])
+		run.record_coins_earned(int(option["amount"]))
 		outcome = {"ok":true,"kind":"currency","currency":int(option["amount"])}
 	var bonus := int(option.get("bonus_coins",0))
 	if bonus > 0:
 		run.currency += bonus
+		run.record_coins_earned(bonus)
 		outcome["bonus_coins"] = bonus
 	run.collected.append(id)
 	reward_collected = true
@@ -778,10 +791,12 @@ func choose_altar(index: int) -> Dictionary:
 		_attach_artifacts()
 	else:
 		run.currency += int(option["amount"])
+		run.record_coins_earned(int(option["amount"]))
 		outcome = {"ok":true,"kind":"currency","currency":int(option["amount"])}
 	var bonus := int(option.get("bonus_coins",0))
 	if bonus > 0:
 		run.currency += bonus
+		run.record_coins_earned(bonus)
 		outcome["bonus_coins"] = bonus
 	altar_taken = true
 	session.sim.loadout.unlocked = run.unlocked.duplicate(true)

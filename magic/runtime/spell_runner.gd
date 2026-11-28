@@ -50,6 +50,9 @@ var _contexts: Dictionary = {}
 var _chain_seen: Dictionary = {}
 var last_rejection := ""
 var total_hit_count := 0
+## AD-270: player-dealt hits {element,damage,tick} and landed combo ids; drained by RunFlow each tick.
+var damage_events: Array = []
+var combo_events: Array = []
 var run_seed_value := 12345
 var initialized := false
 ## AD-143: target ids whose death already ran the on-kill artifact hooks (once per target).
@@ -113,6 +116,7 @@ func reset(run_seed: int = -1) -> void:
 	combo_popups.clear()
 	hit_stop_ms = 0
 	hit_events.clear()
+	damage_events.clear()
 	active.clear()
 	visuals.clear()
 	recent_damage.clear()
@@ -776,6 +780,8 @@ func _hit(event: Dictionary, detail: Dictionary) -> void:
 	if conduct_ready and target.alive():
 		_conduct(target,float(payload["damage"])*brittle_mult,ctx,combos["conduct"])
 		_combo_popup("conduct",target.position)
+		if int(ctx["team"]) == actor.team:
+			combo_events.append("conduct")
 	if undertow_ready:
 		_undertow_pull(target)
 	if conduit_ready and target.alive():
@@ -786,6 +792,7 @@ func _hit(event: Dictionary, detail: Dictionary) -> void:
 	total_hit_count += 1
 	_track_damage(float(result["damage"]))
 	if int(ctx["team"]) == actor.team and target.team != actor.team and float(result["damage"]) > 0.0:
+		damage_events.append({"element":str(effect_plan["essence"]["id"]).trim_prefix("essence."),"damage":float(result["damage"]),"tick":clock.tick})
 		hit_events.append({"damage":float(result["damage"]),"kill":was_alive and not target.alive()})
 	if result.has("knockback"):
 		target.impulse += push*float(result["knockback"]["force"])
@@ -804,6 +811,7 @@ func _hit(event: Dictionary, detail: Dictionary) -> void:
 		var combo: Dictionary = combos.get(str(entry.get("combo","")),{})
 		if not combo.is_empty() and int(ctx["team"]) == actor.team:
 			_combo_popup(str(entry["combo"]),target.position)
+			combo_events.append(str(entry["combo"]))
 		if combo.has("stun_ticks") and target.alive():
 			_combo_stun(target,combo)
 		var bonus := float(entry["bonus_damage"])
