@@ -1502,6 +1502,40 @@ func _reroll() -> void:
 	_redraw_panel()
 
 ## AD-153: run summary per ad_ui_screen_summary_win/lose_layout.json. Data and button callbacks are the existing ones.
+## AD-269: the death card (cause + room reached) holds for flow.death_card_seconds() before Run again accepts a press.
+var _death_card_until_ms := -1
+
+func death_card_remaining_ms() -> int:
+	if _death_card_until_ms < 0:
+		return 0
+	return maxi(0,_death_card_until_ms-Time.get_ticks_msec())
+
+func expire_death_card() -> void:
+	_death_card_until_ms = Time.get_ticks_msec()
+
+func _death_card_text() -> String:
+	var card: Dictionary = flow.death_card()
+	var key := "compendium.enemy."+str(card["cause"])
+	var cause := tr("run.death_card.cause_unknown")
+	if str(card["cause"]) != "unknown" and tr(key) != key:
+		cause = tr("run.death_card.cause") % tr(key)
+	return cause+"  -  "+tr("run.death_card.room") % int(card["room_reached"])
+
+## AD-269: one press from the summary starts a fresh run straight in the first fight (no desk, no extra confirm).
+func _run_again() -> void:
+	if death_card_remaining_ms() > 0:
+		return
+	close_pause()
+	_close_visual_editor()
+	_drop_save()
+	_stats_recorded = false
+	_rift_shown = false
+	_death_card_until_ms = -1
+	_apply_meta_locks()
+	flow.run_again()
+	current_notice = tr("run.notice.new_seed")
+	_redraw_panel()
+
 func _build_summary_panel() -> void:
 	var stats: Dictionary = flow.summary()
 	var save = get_node_or_null("/root/SaveService")
@@ -1511,6 +1545,10 @@ func _build_summary_panel() -> void:
 		stats["discovered"] = flow.discoveries()
 		save.record_run(stats)
 	var won: bool = flow.state == "won"
+	if won:
+		_death_card_until_ms = -1
+	elif _death_card_until_ms < 0:
+		_death_card_until_ms = Time.get_ticks_msec()+int(round(flow.death_card_seconds()*1000.0))
 	var o: Overlay = summary_overlay
 	o.begin("summary_win" if won else "summary_lose")
 	o.frame("panel","ad_ui_panel_large",o.rect_of("panel"))
@@ -1521,7 +1559,7 @@ func _build_summary_panel() -> void:
 	o.text("title",tr("run.summary.title_win" if won else "run.summary.title_lose"),span.call("title"),"selected",HORIZONTAL_ALIGNMENT_CENTER)
 	o.text("result",tr("run.summary.victory" if won else "run.summary.defeated"),span.call("result",14.0),"selected",HORIZONTAL_ALIGNMENT_CENTER,1,14)
 	var stage := int(flow.room.values.get("stage",0))+1
-	o.text("result_sub",tr("run.summary.sub_win") if won else tr("run.summary.sub_lose") % stage,span.call("result_sub"),"normal",HORIZONTAL_ALIGNMENT_CENTER)
+	o.text("result_sub",tr("run.summary.sub_win") if won else _death_card_text(),span.call("result_sub"),"normal",HORIZONTAL_ALIGNMENT_CENTER)
 	o.frame("stats","ad_ui_panel_inset",o.rect_of("stats"))
 	var seconds := int(stats["seconds"])
 	var rows: Array = []
@@ -1570,11 +1608,16 @@ func _build_summary_panel() -> void:
 	var layout_ids: Array = ["btn_new_run","btn_compendium","btn_main_menu"] if won else ["btn_retry_seed","btn_new_run","btn_main_menu"]
 	# The win layout's middle slot (Compendium) keeps the run's Retry same seed action; the lose layout already has it.
 	summary_retry_button = o.button("btn_retry_seed",tr("run.btn.retry").to_upper(),func(): _retry_same_seed(),o.rect_of(layout_ids[1] if won else "btn_retry_seed"))
-	summary_new_seed_button = o.button("btn_new_run",tr("run.btn.new_seed").to_upper(),func(): _new_seed(),o.rect_of("btn_new_run"))
+	if won:
+		summary_new_seed_button = o.button("btn_new_run",tr("run.btn.new_seed").to_upper(),func(): _new_seed(),o.rect_of("btn_new_run"))
+	else:
+		summary_new_seed_button = o.button("btn_new_run",tr("run.btn.run_again").to_upper(),func(): _run_again(),o.rect_of("btn_new_run"))
 	summary_title_button = o.button("btn_main_menu",tr("run.btn.title").to_upper(),func(): _to_title(),{},"ui.cancel")
 	# AD-234: the layouts have no spare slot; a short button under the row, inside the panel (panel bottom 350, row ends 330).
 	summary_scriptorium_button = o.button("btn_scriptorium",tr("run.btn.scriptorium").to_upper(),_open_scriptorium,{"x":148.0,"y":332.0,"w":108.0,"h":13.0})
-	o.finish(["btn_new_run","btn_retry_seed","btn_main_menu","btn_scriptorium"] if won else ["btn_retry_seed","btn_new_run","btn_main_menu","btn_scriptorium"])
+	o.finish(["btn_new_run","btn_retry_seed","btn_main_menu","btn_scriptorium"])
+	if not won and summary_new_seed_button != null:
+		summary_new_seed_button.grab_focus() # AD-269: Run again is the default focus (keyboard and gamepad)
 
 ## AD-234: Scriptorium overlay above the run summary; closing returns focus to the summary button and refreshes the Ink line.
 func _open_scriptorium() -> void:

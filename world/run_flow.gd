@@ -662,6 +662,21 @@ func summary() -> Dictionary:
 		"spells_used":spells_used,"reactions_triggered":run_log.reactions_triggered,
 		"elements_used":run_log.elements_used.size(),"spells_crafted":run_log.spells_crafted.size()}
 
+## AD-269: how long the death card holds before "Run again" accepts a press (data: run_v2.json death_card_seconds).
+func death_card_seconds() -> float:
+	return float(config.get("death_card_seconds",1.2))
+
+## AD-269: what the death card shows: cause of death and the room reached (1-based, across the whole run).
+func death_card() -> Dictionary:
+	var cause: Dictionary = _death_cause()
+	return {"cause":str(cause["cause"]),"channel":str(cause["channel"]),"room_id":str(cause["room_id"]),
+		"room_reached":int(cause["room_index"])+1,"stage":int(room.values.get("stage",0))+1}
+
+## AD-269: death -> fresh run (new seed) straight into the first fight; the Sigil Desk detour is skipped.
+func run_again() -> Dictionary:
+	start_new_seed()
+	return {"ok":state == "fighting","state":state}
+
 func retry_same_seed() -> void:
 	start_new(run.seed)
 
