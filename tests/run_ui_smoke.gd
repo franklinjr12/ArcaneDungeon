@@ -497,6 +497,8 @@ func _run() -> void:
 		"death opens Run Summary: defeated")
 	expect(save.stats()["runs"]==2 and save.stats()["deaths"]==1,"AD-019 death recorded in stats")
 	expect(not save.has_run(),"AD-146 death deletes the run save")
+	expect(control.death_card_remaining_ms()>0,"AD-269 death card holds before Run again accepts a press")
+	control.expire_death_card()
 	control.summary_new_seed_button.emit_signal("pressed")
 	expect(run.run.seed != seed_before and run.room.values["id"]=="s1_r1" and run.run.currency==0
 		and run.run.unlocked==run.config["initial_unlocked"],"new seed differs and resets run-local state")
