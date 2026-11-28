@@ -19,10 +19,10 @@ func _initialize() -> void:
 	quit(1 if t.failed > 0 else 0)
 
 func run(t) -> void:
-	_a_bench_reports_coin_economy(t)
-	_b_affordability(t)
-	_b_coins_left_at_most_30_percent(t)
-	_c_only_data_tuned(t)
+	test_ad_271_a_bench_reports_coin_economy(t)
+	test_ad_271_b_affordability(t)
+	test_ad_271_b_coins_left_at_most_30_percent(t)
+	test_ad_271_c_only_data_tuned(t)
 
 func _results() -> Array:
 	if _cache.is_empty():
@@ -30,7 +30,7 @@ func _results() -> Array:
 			_cache.append(_play(int(run_seed)))
 	return _cache
 
-func _a_bench_reports_coin_economy(t) -> void:
+func test_ad_271_a_bench_reports_coin_economy(t) -> void:
 	print("test_ad_271_a_bench_reports_coin_economy")
 	var results: Array = _results()
 	t.equal(results.size(), SEEDS.size(), "AD-271 a: one result per seed")
@@ -44,7 +44,7 @@ func _a_bench_reports_coin_economy(t) -> void:
 	for heading in ["Coins earned", "Merchant prices bought", "Divine Statue offers used", "Before", "After"]:
 		t.check(text.contains(heading), "AD-271 a: doc contains '%s'" % heading)
 
-func _b_affordability(t) -> void:
+func test_ad_271_b_affordability(t) -> void:
 	print("test_ad_271_b_affordability")
 	for res in _results():
 		for i in res["maps"].size():
@@ -55,7 +55,7 @@ func _b_affordability(t) -> void:
 			t.check(buys + offers >= 1, "AD-271 b: %s affords a merchant buy or a statue blessing (buys %d, offers %d)" % [tag, buys, offers])
 			t.check(buys <= 2 or offers >= 1, "AD-271 b: %s merchant buys <= 2 unless a statue offer is used (buys %d)" % [tag, buys])
 
-func _b_coins_left_at_most_30_percent(t) -> void:
+func test_ad_271_b_coins_left_at_most_30_percent(t) -> void:
 	print("test_ad_271_b_coins_left_at_most_30_percent")
 	var earned_all := 0
 	var left_all := 0
@@ -67,7 +67,7 @@ func _b_coins_left_at_most_30_percent(t) -> void:
 		t.check(earned > 0 and float(left) <= MAX_LEFT_SHARE * float(earned), "AD-271 b: seed %d coins left %d <= 30%% of earned %d" % [res["seed"], left, earned])
 	t.check(earned_all > 0 and float(left_all) <= MAX_LEFT_SHARE * float(earned_all), "AD-271 b: aggregate coins left %d <= 30%% of earned %d" % [left_all, earned_all])
 
-func _c_only_data_tuned(t) -> void:
+func test_ad_271_c_only_data_tuned(t) -> void:
 	print("test_ad_271_c_only_data_tuned")
 	var cfg = JSON.parse_string(FileAccess.get_file_as_string(Flow.CONFIG_V2))
 	t.check(cfg is Dictionary, "AD-271 c: run_v2.json parses")
