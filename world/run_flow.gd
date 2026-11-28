@@ -494,6 +494,14 @@ func _slot_has_spell(runner, slot: int) -> bool:
 	return slot >= 0 and slot < runner.loadout.slots.size() and runner.loadout.slots[slot]["compiled"] != null
 
 func step(command: Dictionary = {}) -> Dictionary:
+	# AD-270: dying after the room is cleared (lingering DoT, scripted damage) still ends the run.
+	if state == "cleared" and not session.sim.actor.alive():
+		session.state = "dead"
+		state = "dead"
+		outcome = "lost"
+		run_log.finish("lost",run.artifacts,_death_cause())
+		experiment.record("death",{"room_index":run.sequence_index})
+		return {"ok":true,"state":state}
 	if state != "fighting":
 		return {"ok":false,"reason":"NOT_FIGHTING"}
 	if not command.is_empty():
