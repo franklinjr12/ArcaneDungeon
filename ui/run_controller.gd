@@ -8,6 +8,7 @@ const TestCanvas = preload("res://ui/sandbox_canvas.gd")
 const PortraitHUD = preload("res://ui/pixel_hud.gd")
 const SkinA = preload("res://ui/skin_a.gd")
 const Overlay = preload("res://ui/skin_a_overlay.gd")
+const RunSummary = preload("res://ui/run_summary.gd")
 const Artifacts = preload("res://world/artifacts.gd")
 const Prompts = preload("res://ui/onboarding_prompts.gd")
 const Art = preload("res://ui/pixel_art_renderer.gd")
@@ -1573,7 +1574,20 @@ func _build_summary_panel() -> void:
 			break
 		o.text("st%d_l" % i,tr(rows[i][0]),o.rect_of("st%d_l" % i),"disabled")
 		o.text("st%d_v" % i,rows[i][1],o.rect_of("st%d_v" % i),"selected")
-	o.text("combo_stats",(tr("run.summary.combo_stats") % [int(stats["reactions_triggered"]),int(stats["elements_used"]),int(stats["spells_crafted"])]).to_upper(),{"x":column["x"],"y":o.rect_of("disc_1")["y"],"w":column["w"],"h":7.0},"normal",HORIZONTAL_ALIGNMENT_CENTER)
+	# AD-270: the band between the stats frame and the seed row (old discoveries header, never drawn) holds the run summary lines.
+	var sm: Dictionary = RunSummary.build(flow.run,flow.summary(),flow.death_card())
+	var dmg_parts: Array = []
+	for el in sm["damage_by_element"]:
+		dmg_parts.append("%s %d" % [str(el).to_upper(),int(round(float(sm["damage_by_element"][el])))])
+	var band := func(id: String, y: float) -> Dictionary: return {"x":float(column["x"])+8.0,"y":y,"w":float(column["w"])-16.0,"h":7.0}
+	o.text("sum_damage",(tr("run.summary.l_damage")+": "+("  ".join(dmg_parts) if not dmg_parts.is_empty() else "-")).to_upper(),band.call("sum_damage",230.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
+	var combos_line := "%s: %d (CONDUCT %d SHATTER %d)   %s: %d" % [tr("run.summary.l_combos"),int(sm["combos_landed_total"]),int(sm["conduct"]),int(sm["shatter"]),tr("run.summary.l_best_hit"),int(round(float(sm["best_hit"])))]
+	o.text("sum_combos",combos_line.to_upper(),band.call("sum_combos",239.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
+	var coins_line := "%s %d   %s %d" % [tr("run.summary.l_coins_earned"),int(sm["coins_earned"]),tr("run.summary.l_coins_spent"),int(sm["coins_spent"])]
+	o.text("sum_coins",coins_line.to_upper(),band.call("sum_coins",248.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
+	o.text("combo_stats",(tr("run.summary.combo_stats") % [int(stats["reactions_triggered"]),int(stats["elements_used"]),int(stats["spells_crafted"])]).to_upper(),band.call("combo_stats",257.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
+	if str(sm["tip_key"]) != "":
+		o.text("sum_tip",(tr("run.summary.tip_header")+": "+tr(str(sm["tip_key"]))).to_upper(),band.call("sum_tip",264.0),"selected",HORIZONTAL_ALIGNMENT_CENTER)
 	o.frame("hdr_loadout","ad_ui_header_small",o.rect_of("hdr_loadout"))
 	o.text("label_loadout",tr("run.summary.loadout"),_band(o,"hdr_loadout","label_21"),"selected",HORIZONTAL_ALIGNMENT_CENTER)
 	for i in 4:

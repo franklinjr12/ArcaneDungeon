@@ -664,3 +664,14 @@ event.herald.subtitle,The Warden's adept bars the way.
 event.flood_gate.title,Flood Gate
 event.flood_gate.subtitle,Survive the rising water.
 event.timer,%s: %d s
+run.summary.l_damage,Damage by element
+run.summary.l_combos,Combos landed
+run.summary.l_best_hit,Best hit
+run.summary.l_coins_spent,Coins spent
+run.summary.l_cause,Cause of death
+run.summary.tip_header,Try next
+run.summary.tip.combo_none,Wet enemies take extra lightning damage.
+run.summary.tip.shatter_none,Freeze an enemy then hit it hard to shatter it.
+run.summary.tip.spend_coins,Spend coins at the merchant before the next fight.
+run.summary.tip.fallback,Vary your spells and keep dodging between casts.
+run.summary.l_coins_earned,Coins earned
