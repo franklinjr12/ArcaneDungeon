@@ -107,7 +107,9 @@ func test_ad_275_a_room_clear_drop(t) -> void:
 	print("test_ad_275_a_room_clear_drop")
 	for path in [Flow.CONFIG_V2, Flow.CONFIG]:
 		var cfg := _config(path)
-		t.check(cfg.get("room_clear_currency", null) is int and int(cfg.get("room_clear_currency", 0)) > 0, "AD-275 a: %s has int room_clear_currency > 0" % path)
+		# Godot's JSON parser returns every number as float, so "int" means an integral number value.
+		var rcc = cfg.get("room_clear_currency", null)
+		t.check((rcc is int or rcc is float) and float(rcc) == floorf(float(rcc)) and int(rcc) > 0, "AD-275 a: %s has int room_clear_currency > 0" % path)
 	var flow = Flow.new(SEEDS[0])
 	var expected: int = Difficulty.scale_i(int(flow.config.get("room_clear_currency", 0)), "coin_rate", 0)
 	t.check(expected > 0, "AD-275 a: scaled room_clear_currency %d > 0" % expected)

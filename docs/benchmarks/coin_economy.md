@@ -32,6 +32,22 @@ Why this lever: the leftover 44 coins could not reach the 55-coin statue offer a
 
 AD-274 (follow-up to AD-271 c) re-ran the bench and the test on master after AD-273 (hit feedback): results unchanged (10 seeds: 1190 earned, 850 spent, 340 left = 28.6%; 2 merchant buys per map, 0 statue offers). `tests/test_ad_coin_economy.gd` passes unchanged (63 passed). No further data tuning needed: `merchant.rune_price` 50 stays; coin drops (room reward 24, boss 95) unchanged.
 
+### AD-275: coins at the end of every cleared room (2026-11-29)
+
+Franklin decision: every cleared combat room (boss room included) leaves a visible coin pickup (`room_clear_currency`, scaled by `Difficulty` `coin_rate`), collected on walk-over or room exit; the boss keeps only a small `boss_currency` bonus. `room_reward_currency` (reward-card fallback) and merchant prices are unchanged. Bench: same average policy, 10 seeds.
+
+| map / config (AD-275) | value / result | Before | After |
+|---|---|---|---|
+| map 1 (vertical_slice_v1.json) | room_clear_currency | - | 23 |
+| map 1 (vertical_slice_v1.json) | boss_currency | 95 | 25 |
+| map 1 (vertical_slice_v1.json) | coins earned per map | 119 | 118 (-0.8%, target 119 +-10%) |
+| map 1 (vertical_slice_v1.json) | boss share of income | 80% | 21% (<= 25%) |
+| map 1 (vertical_slice_v1.json) | coins spent / left per map | 85 / 34 (28.6%) | 85 / 33 (28.0%) |
+| map 1 (vertical_slice_v1.json) | merchant buys per map | 2 (50, 35) | 2 (50, 35) |
+| run_v2.json (all maps) | room_clear_currency / boss_currency | - / 95 | 23 / 25 (not benchable, see Limits) |
+
+10 seeds: 1180 earned, 850 spent, 330 left (28.0%). The room-clear drops before the merchant cover at least one map-1 buy (AD-275 d).
+
 ## Limits
 
 - The average policy (starting bolt only) dies in the first room of the `run_v2.json` route (10 seeds: 9 dead, 1 error; 95 coins earned in total), so the live v2 economy cannot be measured with it. `run_v2.json` prices (rune 40, hp 35, mana 35, dash 60, reroll 15) are therefore untouched; only the v1 slice config the bench and test play was tuned.
