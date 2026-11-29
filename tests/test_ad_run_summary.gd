@@ -14,6 +14,7 @@ var RunSummary: GDScript
 
 func run(t) -> void:
 	# Loaded at runtime so a missing ui/run_summary.gd is a named failure, not a parse error.
+	var failed_before: int = t.failed
 	var ok := ResourceLoader.exists(RUN_SUMMARY_PATH)
 	t.check(ok,"AD-270 ui/run_summary.gd exists (RunSummary API)")
 	test_ad_270_a_counters(t)
@@ -26,6 +27,9 @@ func run(t) -> void:
 	test_ad_270_b_tip_rules(t)
 	test_ad_270_c_build(t)
 	test_ad_270_d_layout(t)
+	# Echoed by validate_godot.py (compact mode) so a green run names the task.
+	if t.failed == failed_before:
+		print("ACCEPT AD-270 a) counters b) tip rules c) summary data d) layout: all checks passed")
 
 func _cfg() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(Flow.CONFIG_V2))

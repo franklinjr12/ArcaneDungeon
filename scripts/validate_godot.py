@@ -131,6 +131,11 @@ def check(godot: str, label: str, args: list[str], timeout: float, should_fail: 
                     res.reasons.append(f'expected {"==" if exact else ">="}{need} "{marker}" lines, got {got}')
     res.okay = okay
     print(summary_line(res), flush=True)
+    if not verbose:
+        # Tests may emit "ACCEPT AD-nnn ..." lines for passed acceptance groups; keep them visible.
+        for line in combined.splitlines():
+            if line.startswith("ACCEPT AD-") and "FAIL" not in line:
+                print("  " + line, flush=True)
     return res
 
 
