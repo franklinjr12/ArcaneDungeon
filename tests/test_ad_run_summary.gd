@@ -22,6 +22,7 @@ func run(t) -> void:
 		t.check(false,"AD-270 b) RunSummary.pick_tip unavailable")
 		t.check(false,"AD-270 c) RunSummary.build unavailable")
 		t.check(false,"AD-270 d) RunSummary.layout_ok unavailable")
+		t.check(false,"AD-279 RunSummary.build_view unavailable (ui/run_summary.gd missing)")
 		return
 	RunSummary = load(RUN_SUMMARY_PATH)
 	test_ad_270_b_tip_rules(t)
@@ -30,6 +31,16 @@ func run(t) -> void:
 	# Echoed by validate_godot.py (compact mode) so a green run names the task.
 	if t.failed == failed_before:
 		print("ACCEPT AD-270 a) counters b) tip rules c) summary data d) layout: all checks passed")
+	var failed_279: int = t.failed
+	test_ad_279_a_header(t)
+	test_ad_279_b_card(t)
+	test_ad_279_c_stat_rows(t)
+	test_ad_279_d_portrait_cause(t)
+	test_ad_279_e_tip_box(t)
+	test_ad_279_f_buttons_focus(t)
+	test_ad_279_g_readable(t)
+	if t.failed == failed_279:
+		print("ACCEPT AD-279 a) header b) card c) stat rows d) portrait+cause e) tip box f) buttons+focus g) readable: all checks passed")
 
 func _cfg() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(Flow.CONFIG_V2))
@@ -191,3 +202,200 @@ func test_ad_270_d_layout(t) -> void:
 	# Focus and look are verified by captures + visual verdict; here only the geometry contract.
 	t.check(RunSummary.layout_ok(Vector2i(1280,720)),"AD-270 d) summary rows fit the panel at 1280x720")
 	t.check(RunSummary.layout_ok(Vector2i(1920,1080)),"AD-270 d) summary rows fit the panel at 1920x1080")
+
+# ---- AD-279: real presentation (build_view) ----
+const PORTRAIT_PATH := "res://art/export/por/ad_por_mage_32.png"
+const ICON_KEY_NAMES := ["rooms_cleared","time","coins","best_hit","combos","damage","tip","cause"]
+const ROW_ORDER := ["row_rooms_cleared","row_time","row_coins","row_best_hit","row_combos","row_damage"]
+var _views: Array = []
+
+func _stats279() -> Dictionary:
+	var r = _fresh()
+	r.record_damage("fire",10.0)
+	r.record_damage("lightning",30.0)
+	r.record_combo("shatter")
+	r.record_coins_earned(12)
+	var fs := {"rooms_cleared":4,"seconds":123.5}
+	var s: Dictionary = RunSummary.build(r,fs,{"cause":"slime","room_reached":5})
+	s["rooms_cleared"] = 4
+	s["seconds"] = 123.5
+	s["map"] = "Crypt - Room 5"
+	return s
+
+# Returns the view added to the tree, or null (recorded as a failed check by the caller).
+func _view(t, won: bool, vp := Vector2i(1280,720), tag := "AD-279") -> Control:
+	if not RunSummary.has_method("build_view"):
+		t.check(false,tag+" RunSummary.build_view exists")
+		return null
+	var card := {} if won else {"cause":"slime","room_reached":5}
+	var v = RunSummary.build_view(_stats279(),won,card,vp)
+	if not (v is Control):
+		t.check(false,tag+" build_view returns a Control")
+		return null
+	v.size = Vector2(vp)
+	Engine.get_main_loop().root.add_child(v)
+	_views.append(v)
+	return v
+
+func _free_views() -> void:
+	for v in _views:
+		if is_instance_valid(v):
+			Engine.get_main_loop().root.remove_child(v)
+			v.free()
+	_views.clear()
+
+func _font_size(c: Control) -> int:
+	if c.has_theme_font_size_override("font_size"):
+		return c.get_theme_font_size("font_size")
+	return c.get_theme_font_size("font_size")
+
+func _tex_ok(n: Node) -> bool:
+	return n is TextureRect and n.texture != null
+
+func test_ad_279_a_header(t) -> void:
+	var keys = RunSummary.get("ICON_KEYS")
+	t.check(keys is Dictionary,"AD-279 a) RunSummary.ICON_KEYS is a Dictionary")
+	if keys is Dictionary:
+		for k in ICON_KEY_NAMES:
+			t.check(keys.has(k),"AD-279 a) ICON_KEYS has "+k)
+	for won in [true,false]:
+		var v := _view(t,won,Vector2i(1280,720),"AD-279 a)")
+		if v == null:
+			continue
+		var h = v.find_child("Header",true,false)
+		t.check(h is Label,"AD-279 a) Header is a Label (won=%s)" % won)
+		if h is Label:
+			t.equal(h.text,"VICTORY" if won else "YOU DIED","AD-279 a) header text (won=%s)" % won)
+			t.check(_font_size(h) >= 24,"AD-279 a) header font size >= 24")
+		var m = v.find_child("MapReached",true,false)
+		t.check(m is Label and m.text.strip_edges() != "","AD-279 a) MapReached label non-empty")
+	_free_views()
+
+func test_ad_279_b_card(t) -> void:
+	var v := _view(t,false,Vector2i(1280,720),"AD-279 b)")
+	if v == null:
+		return
+	var dim = v.find_child("Dim",true,false)
+	t.check(dim is ColorRect,"AD-279 b) Dim is a ColorRect")
+	if dim is ColorRect:
+		t.check(dim.color.a >= 0.3 and dim.color.a <= 0.8,"AD-279 b) Dim alpha in 0.3..0.8")
+		t.check(dim.material == null,"AD-279 b) Dim is flat (no vignette shader)")
+		t.check(dim.anchor_right == 1.0 and dim.anchor_bottom == 1.0,"AD-279 b) Dim is full-rect")
+	var card = v.find_child("Card",true,false)
+	var textured := false
+	if card is NinePatchRect:
+		textured = card.texture != null and card.texture.resource_path.begins_with("res://art/export/ui/")
+	elif card is PanelContainer:
+		var sb = card.get_theme_stylebox("panel")
+		textured = sb is StyleBoxTexture and sb.texture != null and sb.texture.resource_path.begins_with("res://art/export/ui/")
+	t.check(textured,"AD-279 b) Card uses a 9-slice texture from art/export/ui")
+	_free_views()
+
+func test_ad_279_c_stat_rows(t) -> void:
+	var v := _view(t,false,Vector2i(1280,720),"AD-279 c)")
+	if v == null:
+		return
+	var rows = v.find_child("StatRows",true,false)
+	t.check(rows is VBoxContainer,"AD-279 c) StatRows is a VBoxContainer")
+	if not (rows is VBoxContainer):
+		_free_views()
+		return
+	for i in ROW_ORDER.size():
+		var name: String = ROW_ORDER[i]
+		var row = rows.get_child(i) if i < rows.get_child_count() else null
+		t.check(row != null and row.name == name,"AD-279 c) StatRows child %d is %s" % [i,name])
+		var r = rows.find_child(name,false,false)
+		if r == null:
+			t.check(false,"AD-279 c) "+name+" exists")
+			continue
+		t.check(_tex_ok(r.find_child("Icon",true,false)),"AD-279 c) "+name+" Icon has a texture")
+		t.check(r.find_child("Value",true,false) is Label,"AD-279 c) "+name+" has a Value label")
+	var dmg = rows.find_child("row_damage",false,false)
+	if dmg != null:
+		var bar = dmg.find_child("ElementBar",true,false)
+		t.check(bar != null,"AD-279 c) row_damage has ElementBar")
+		if bar != null:
+			t.equal(bar.get_child_count(),2,"AD-279 c) one ElementBar segment per element with damage (fire, lightning)")
+	_free_views()
+
+func test_ad_279_d_portrait_cause(t) -> void:
+	t.check(ResourceLoader.exists(PORTRAIT_PATH),"AD-279 d) mage portrait export exists")
+	var v := _view(t,false,Vector2i(1280,720),"AD-279 d)")
+	if v != null:
+		var p = v.find_child("Portrait",true,false)
+		t.check(p is TextureRect and p.texture != null and p.visible,"AD-279 d) Portrait visible with texture")
+		if p is TextureRect and p.texture != null:
+			t.equal(p.texture.resource_path,PORTRAIT_PATH,"AD-279 d) Portrait is ad_por_mage_32")
+		var cr = v.find_child("CauseRow",true,false)
+		t.check(cr != null and cr.visible,"AD-279 d) CauseRow visible on death")
+		t.check(_tex_ok(v.find_child("CauseIcon",true,false)),"AD-279 d) CauseIcon has a texture")
+		var cn = v.find_child("CauseName",true,false)
+		t.check(cn is Label and cn.text.strip_edges() != "","AD-279 d) CauseName non-empty")
+		_free_views()
+	var w := _view(t,true,Vector2i(1280,720),"AD-279 d)")
+	if w != null:
+		var cr2 = w.find_child("CauseRow",true,false)
+		t.check(cr2 == null or not cr2.visible,"AD-279 d) CauseRow absent/hidden on win")
+		var p2 = w.find_child("Portrait",true,false)
+		t.check(p2 is TextureRect and p2.visible,"AD-279 d) Portrait visible on win")
+		_free_views()
+
+func test_ad_279_e_tip_box(t) -> void:
+	var v := _view(t,false,Vector2i(1280,720),"AD-279 e)")
+	if v == null:
+		return
+	var box = v.find_child("TipBox",true,false)
+	t.check(box is Container or box is NinePatchRect or box is PanelContainer,"AD-279 e) TipBox exists as a framed container")
+	t.check(_tex_ok(v.find_child("TipIcon",true,false)),"AD-279 e) TipIcon has a texture")
+	var tl = v.find_child("TipLabel",true,false)
+	t.check(tl is Label and tl.text.strip_edges() != "","AD-279 e) TipLabel non-empty")
+	var keys = RunSummary.get("ICON_KEYS")
+	t.check(keys is Dictionary and str(keys.get("tip","")) != "","AD-279 e) ICON_KEYS.tip resolves a lightbulb key")
+	_free_views()
+
+func test_ad_279_f_buttons_focus(t) -> void:
+	var v := _view(t,false,Vector2i(1280,720),"AD-279 f)")
+	if v == null:
+		return
+	var ra = v.find_child("RunAgainButton",true,false)
+	var mn = v.find_child("MenuButton",true,false)
+	t.check(ra is Button and mn is Button,"AD-279 f) RunAgainButton and MenuButton are Buttons")
+	if ra is Button and mn is Button:
+		t.check(ra.has_focus(),"AD-279 f) RunAgainButton has focus on death")
+		t.check(ra.focus_mode == Control.FOCUS_ALL and mn.focus_mode == Control.FOCUS_ALL,"AD-279 f) both buttons focus_mode ALL")
+		var ra_links := [ra.focus_neighbor_left,ra.focus_neighbor_right,ra.focus_neighbor_top,ra.focus_neighbor_bottom]
+		var mn_links := [mn.focus_neighbor_left,mn.focus_neighbor_right,mn.focus_neighbor_top,mn.focus_neighbor_bottom]
+		var ra_to_mn := false
+		var mn_to_ra := false
+		for l in ra_links:
+			if str(l) != "" and ra.get_node_or_null(l) == mn:
+				ra_to_mn = true
+		for l in mn_links:
+			if str(l) != "" and mn.get_node_or_null(l) == ra:
+				mn_to_ra = true
+		t.check(ra_to_mn and mn_to_ra,"AD-279 f) focus_neighbor links Run again <-> Menu")
+		t.check(ra.find_child("Glyph",true,false) != null,"AD-279 f) RunAgainButton has Glyph")
+		t.check(mn.find_child("Glyph",true,false) != null,"AD-279 f) MenuButton has Glyph")
+	_free_views()
+
+func test_ad_279_g_readable(t) -> void:
+	for vp in [Vector2i(1280,720),Vector2i(1920,1080)]:
+		var v := _view(t,false,vp,"AD-279 g)")
+		if v == null:
+			continue
+		var n_text := 0
+		var stack: Array = [v]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			stack.append_array(n.get_children())
+			if n is Label or n is Button:
+				n_text += 1
+				t.check(_font_size(n) >= 12,"AD-279 g) %s font >= 12 at %dx%d" % [n.name,vp.x,vp.y])
+		t.check(n_text >= 10,"AD-279 g) view has text nodes at %dx%d" % [vp.x,vp.y])
+		var card = v.find_child("Card",true,false)
+		if card is Control:
+			var r := Rect2(card.global_position,card.size)
+			t.check(Rect2(Vector2.ZERO,Vector2(vp)).encloses(r),"AD-279 g) Card fits viewport %dx%d" % [vp.x,vp.y])
+		else:
+			t.check(false,"AD-279 g) Card exists at %dx%d" % [vp.x,vp.y])
+		_free_views()
