@@ -1,0 +1,10 @@
+{
+  "fallback_id": "fallback",
+  "tips": [
+    {"id":"combo_none","text_key":"run.summary.tip.combo_none","priority":50,"when":{"stat":"combos_landed_total","op":"==","value":0}},
+    {"id":"shatter_none","text_key":"run.summary.tip.shatter_none","priority":40,"when":{"stat":"shatter","op":"==","value":0},
+      "also":[{"stat":"damage_water","op":">","value":0}]},
+    {"id":"spend_coins","text_key":"run.summary.tip.spend_coins","priority":30,"when":{"stat":"coins_unspent","op":">=","value":30}},
+    {"id":"fallback","text_key":"run.summary.tip.fallback","priority":0,"when":{"stat":"always","op":">=","value":0}}
+  ]
+}

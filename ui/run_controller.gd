@@ -8,6 +8,7 @@ const TestCanvas = preload("res://ui/sandbox_canvas.gd")
 const PortraitHUD = preload("res://ui/pixel_hud.gd")
 const SkinA = preload("res://ui/skin_a.gd")
 const Overlay = preload("res://ui/skin_a_overlay.gd")
+const RunSummary = preload("res://ui/run_summary.gd")
 const Artifacts = preload("res://world/artifacts.gd")
 const Prompts = preload("res://ui/onboarding_prompts.gd")
 const Art = preload("res://ui/pixel_art_renderer.gd")
@@ -1502,6 +1503,40 @@ func _reroll() -> void:
 	_redraw_panel()
 
 ## AD-153: run summary per ad_ui_screen_summary_win/lose_layout.json. Data and button callbacks are the existing ones.
+## AD-269: the death card (cause + room reached) holds for flow.death_card_seconds() before Run again accepts a press.
+var _death_card_until_ms := -1
+
+func death_card_remaining_ms() -> int:
+	if _death_card_until_ms < 0:
+		return 0
+	return maxi(0,_death_card_until_ms-Time.get_ticks_msec())
+
+func expire_death_card() -> void:
+	_death_card_until_ms = Time.get_ticks_msec()
+
+func _death_card_text() -> String:
+	var card: Dictionary = flow.death_card()
+	var key := "compendium.enemy."+str(card["cause"])
+	var cause := tr("run.death_card.cause_unknown")
+	if str(card["cause"]) != "unknown" and tr(key) != key:
+		cause = tr("run.death_card.cause") % tr(key)
+	return cause+"  -  "+tr("run.death_card.room") % int(card["room_reached"])
+
+## AD-269: one press from the summary starts a fresh run straight in the first fight (no desk, no extra confirm).
+func _run_again() -> void:
+	if death_card_remaining_ms() > 0:
+		return
+	close_pause()
+	_close_visual_editor()
+	_drop_save()
+	_stats_recorded = false
+	_rift_shown = false
+	_death_card_until_ms = -1
+	_apply_meta_locks()
+	flow.run_again()
+	current_notice = tr("run.notice.new_seed")
+	_redraw_panel()
+
 func _build_summary_panel() -> void:
 	var stats: Dictionary = flow.summary()
 	var save = get_node_or_null("/root/SaveService")
@@ -1511,6 +1546,10 @@ func _build_summary_panel() -> void:
 		stats["discovered"] = flow.discoveries()
 		save.record_run(stats)
 	var won: bool = flow.state == "won"
+	if won:
+		_death_card_until_ms = -1
+	elif _death_card_until_ms < 0:
+		_death_card_until_ms = Time.get_ticks_msec()+int(round(flow.death_card_seconds()*1000.0))
 	var o: Overlay = summary_overlay
 	o.begin("summary_win" if won else "summary_lose")
 	o.frame("panel","ad_ui_panel_large",o.rect_of("panel"))
@@ -1521,7 +1560,7 @@ func _build_summary_panel() -> void:
 	o.text("title",tr("run.summary.title_win" if won else "run.summary.title_lose"),span.call("title"),"selected",HORIZONTAL_ALIGNMENT_CENTER)
 	o.text("result",tr("run.summary.victory" if won else "run.summary.defeated"),span.call("result",14.0),"selected",HORIZONTAL_ALIGNMENT_CENTER,1,14)
 	var stage := int(flow.room.values.get("stage",0))+1
-	o.text("result_sub",tr("run.summary.sub_win") if won else tr("run.summary.sub_lose") % stage,span.call("result_sub"),"normal",HORIZONTAL_ALIGNMENT_CENTER)
+	o.text("result_sub",tr("run.summary.sub_win") if won else _death_card_text(),span.call("result_sub"),"normal",HORIZONTAL_ALIGNMENT_CENTER)
 	o.frame("stats","ad_ui_panel_inset",o.rect_of("stats"))
 	var seconds := int(stats["seconds"])
 	var rows: Array = []
@@ -1535,7 +1574,20 @@ func _build_summary_panel() -> void:
 			break
 		o.text("st%d_l" % i,tr(rows[i][0]),o.rect_of("st%d_l" % i),"disabled")
 		o.text("st%d_v" % i,rows[i][1],o.rect_of("st%d_v" % i),"selected")
-	o.text("combo_stats",(tr("run.summary.combo_stats") % [int(stats["reactions_triggered"]),int(stats["elements_used"]),int(stats["spells_crafted"])]).to_upper(),{"x":column["x"],"y":o.rect_of("disc_1")["y"],"w":column["w"],"h":7.0},"normal",HORIZONTAL_ALIGNMENT_CENTER)
+	# AD-270: the band between the stats frame and the seed row (old discoveries header, never drawn) holds the run summary lines.
+	var sm: Dictionary = RunSummary.build(flow.run,flow.summary(),flow.death_card())
+	var dmg_parts: Array = []
+	for el in sm["damage_by_element"]:
+		dmg_parts.append("%s %d" % [str(el).to_upper(),int(round(float(sm["damage_by_element"][el])))])
+	var band := func(id: String, y: float) -> Dictionary: return {"x":float(column["x"])+8.0,"y":y,"w":float(column["w"])-16.0,"h":7.0}
+	o.text("sum_damage",(tr("run.summary.l_damage")+": "+("  ".join(dmg_parts) if not dmg_parts.is_empty() else "-")).to_upper(),band.call("sum_damage",230.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
+	var combos_line := "%s: %d (CONDUCT %d SHATTER %d)   %s: %d" % [tr("run.summary.l_combos"),int(sm["combos_landed_total"]),int(sm["conduct"]),int(sm["shatter"]),tr("run.summary.l_best_hit"),int(round(float(sm["best_hit"])))]
+	o.text("sum_combos",combos_line.to_upper(),band.call("sum_combos",239.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
+	var coins_line := "%s %d   %s %d" % [tr("run.summary.l_coins_earned"),int(sm["coins_earned"]),tr("run.summary.l_coins_spent"),int(sm["coins_spent"])]
+	o.text("sum_coins",coins_line.to_upper(),band.call("sum_coins",248.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
+	o.text("combo_stats",(tr("run.summary.combo_stats") % [int(stats["reactions_triggered"]),int(stats["elements_used"]),int(stats["spells_crafted"])]).to_upper(),band.call("combo_stats",257.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
+	if str(sm["tip_key"]) != "":
+		o.text("sum_tip",(tr("run.summary.tip_header")+": "+tr(str(sm["tip_key"]))).to_upper(),band.call("sum_tip",264.0),"selected",HORIZONTAL_ALIGNMENT_CENTER)
 	o.frame("hdr_loadout","ad_ui_header_small",o.rect_of("hdr_loadout"))
 	o.text("label_loadout",tr("run.summary.loadout"),_band(o,"hdr_loadout","label_21"),"selected",HORIZONTAL_ALIGNMENT_CENTER)
 	for i in 4:
@@ -1570,11 +1622,16 @@ func _build_summary_panel() -> void:
 	var layout_ids: Array = ["btn_new_run","btn_compendium","btn_main_menu"] if won else ["btn_retry_seed","btn_new_run","btn_main_menu"]
 	# The win layout's middle slot (Compendium) keeps the run's Retry same seed action; the lose layout already has it.
 	summary_retry_button = o.button("btn_retry_seed",tr("run.btn.retry").to_upper(),func(): _retry_same_seed(),o.rect_of(layout_ids[1] if won else "btn_retry_seed"))
-	summary_new_seed_button = o.button("btn_new_run",tr("run.btn.new_seed").to_upper(),func(): _new_seed(),o.rect_of("btn_new_run"))
+	if won:
+		summary_new_seed_button = o.button("btn_new_run",tr("run.btn.new_seed").to_upper(),func(): _new_seed(),o.rect_of("btn_new_run"))
+	else:
+		summary_new_seed_button = o.button("btn_new_run",tr("run.btn.run_again").to_upper(),func(): _run_again(),o.rect_of("btn_new_run"))
 	summary_title_button = o.button("btn_main_menu",tr("run.btn.title").to_upper(),func(): _to_title(),{},"ui.cancel")
 	# AD-234: the layouts have no spare slot; a short button under the row, inside the panel (panel bottom 350, row ends 330).
 	summary_scriptorium_button = o.button("btn_scriptorium",tr("run.btn.scriptorium").to_upper(),_open_scriptorium,{"x":148.0,"y":332.0,"w":108.0,"h":13.0})
-	o.finish(["btn_new_run","btn_retry_seed","btn_main_menu","btn_scriptorium"] if won else ["btn_retry_seed","btn_new_run","btn_main_menu","btn_scriptorium"])
+	o.finish(["btn_new_run","btn_retry_seed","btn_main_menu","btn_scriptorium"])
+	if not won and summary_new_seed_button != null:
+		summary_new_seed_button.grab_focus() # AD-269: Run again is the default focus (keyboard and gamepad)
 
 ## AD-234: Scriptorium overlay above the run summary; closing returns focus to the summary button and refreshes the Ink line.
 func _open_scriptorium() -> void:
@@ -1945,3 +2002,17 @@ func _consume_hit_stop() -> void:
 	sim.hit_stop_ms = 0
 	if ms > 0 and not ReduceMotion.flashes_reduced(_settings,flow.session):
 		_hit_stop_until_usec = Time.get_ticks_usec()+ms*1000
+	# AD-273: player hits -> data-driven hit stop + shake (both 0 under reduce motion); the longest request wins.
+	var hf: Dictionary = flow.session.data.get("feel",{}).get("hit_feedback",{})
+	var stop_ms := 0
+	var shake_ms := 0
+	for ev in sim.hit_events:
+		var fb := ReduceMotion.hit_feedback(hf,float(ev["damage"]),bool(ev["kill"]),_settings,flow.session)
+		stop_ms = maxi(stop_ms,int(fb["hit_stop_ms"]))
+		shake_ms = maxi(shake_ms,int(fb["shake_ms"]))
+	sim.hit_events.clear()
+	var now := Time.get_ticks_usec()
+	if stop_ms > 0:
+		_hit_stop_until_usec = maxi(_hit_stop_until_usec,now+stop_ms*1000)
+	if shake_ms > 0:
+		arena_canvas.hit_shake_until_usec = maxi(arena_canvas.hit_shake_until_usec,now+shake_ms*1000)
