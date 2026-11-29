@@ -58,6 +58,9 @@ var ink_earned := 0
 var kills := 0
 var ticks_elapsed := 0
 var spells_used := 0
+## AD-275: coins dropped at the end of each cleared room [{"amount":int,"position":Vector2}]; credited on walk-over or room exit. Not saved (saves happen only in the workshop).
+var room_clear_coin_drops: Array = []
+const COIN_PICKUP_RADIUS := 36.0
 var _counted_kills: Dictionary = {}
 var run_log = RunLog.new()
 var logs: Array = []
@@ -418,6 +421,7 @@ func _enter_current() -> Dictionary:
 	_prior_reactions = 0
 	room_reactions = 0
 	resonant_clear = false
+	room_clear_coin_drops.clear()
 	_cue("amb.workshop" if mode == "workshop" else "amb.ruins")
 	_cue("music." + music_context_for_room())
 	experiment.record("room_enter",{"room_index":run.sequence_index})
@@ -625,6 +629,7 @@ func _finish_combat() -> void:
 		reward_collected = true
 		reward_options.clear()
 	elif room.values["type"] == "boss":
+		# AD-275: the boss pays only its (small) bonus; every other cleared room drops room_clear_currency.
 		var boss_coins: int = Difficulty.scale_i(int(config["boss_currency"]),"coin_rate",0)
 		if resonant_clear:
 			boss_coins += Difficulty.scale_i(int(resonant_cfg["bonus_coins"]),"coin_rate",0)
@@ -633,11 +638,36 @@ func _finish_combat() -> void:
 		_cue("sfx.pickup.currency",session.sim.actor.position)
 		reward_collected = true
 	else:
+		_spawn_room_clear_coins()
 		reward_options = _event_reward_options()
 		if reward_options.is_empty():
 			reward_options = rewards.choices(run,str(room.values["id"]),false,resonant_clear)
 	experiment.record("room_clear",{"room_index":run.sequence_index})
 	logs.append({"kind":"combat_clear","id":room.values["id"]})
+
+## AD-275: deterministic coin drop at the room's reward marker (no RNG). Amount is data: room_clear_currency scaled by coin_rate.
+func _spawn_room_clear_coins() -> void:
+	room_clear_coin_drops.clear()
+	var amount: int = Difficulty.scale_i(int(config.get("room_clear_currency",0)),"coin_rate",0)
+	if amount <= 0:
+		return
+	room_clear_coin_drops.append({"amount":amount,"position":room.marker("reward")})
+
+## Credits drops the actor stands on (all of them when `everything`); returns coins credited.
+func _collect_room_clear_coins(position: Vector2, everything: bool = false) -> int:
+	var total := 0
+	var kept: Array = []
+	for drop in room_clear_coin_drops:
+		if everything or position.distance_to(drop["position"]) <= COIN_PICKUP_RADIUS:
+			total += int(drop["amount"])
+		else:
+			kept.append(drop)
+	room_clear_coin_drops = kept
+	if total > 0:
+		run.currency += total
+		run.record_coins_earned(total)
+		_cue("sfx.pickup.currency",session.sim.actor.position)
+	return total
 
 ## AD-242: event rooms offer only artifact cards (reward.artifact_choices from data); empty = not an event room.
 func _event_reward_options() -> Array:
@@ -821,7 +851,10 @@ func move_after_clear(command: Dictionary) -> Dictionary:
 		return {"accepted":false,"reason":"NO_MOVEMENT"}
 	# Only movement and aim are allowed between encounters.
 	var safe: Dictionary = {"move":command.get("move",Vector2.ZERO),"aim":command.get("aim",Vector2.RIGHT),"cast":-1,"dash":false}
-	return session.player.process_command(safe)
+	var result: Dictionary = session.player.process_command(safe)
+	if not room_clear_coin_drops.is_empty():
+		_collect_room_clear_coins(session.sim.actor.position)
+	return result
 
 ## True when the next room is an optional one the player may skip at the door.
 func next_is_optional() -> bool:
@@ -840,6 +873,7 @@ func try_exit(position: Vector2, take_optional: bool = true) -> Dictionary:
 		return {"ok":false,"reason":"EXIT_TOO_FAR"}
 	if run.sequence_index >= rooms.size()-1:
 		return {"ok":false,"reason":"SLICE_COMPLETE"}
+	_collect_room_clear_coins(position,true)
 	if session != null and session.sim.actor.alive():
 		if mode != "workshop":
 			run.hp = session.sim.actor.health.current

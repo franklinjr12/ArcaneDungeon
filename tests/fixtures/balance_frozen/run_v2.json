@@ -29,6 +29,7 @@
   "initial_currency": 0,
   "duplicate_reward_currency": 12,
   "room_reward_currency": 24,
+  "room_clear_currency": 0,
   "boss_currency": 95,
   "workshop_restore_hp": 150,
   "workshop_restore_mana": 120,
