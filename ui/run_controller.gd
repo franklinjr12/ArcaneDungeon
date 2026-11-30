@@ -1572,86 +1572,47 @@ func _build_summary_panel() -> void:
 	elif _death_card_until_ms < 0:
 		_death_card_until_ms = Time.get_ticks_msec()+int(round(flow.death_card_seconds()*1000.0))
 	var o: Overlay = summary_overlay
+	# AD-279: keep the focused button across rebuilds (the Scriptorium close, death-card expiry), else Run again.
+	var focused := ""
+	var owner = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if owner != null and o.content.is_ancestor_of(owner):
+		focused = str(owner.name)
 	o.begin("summary_win" if won else "summary_lose")
-	o.frame("panel","ad_ui_panel_large",o.rect_of("panel"))
-	o.picture("title_header",SkinA.region("ad_ui_header"),o.rect_of("title_header"))
-	var panel: Dictionary = o.rect_of("panel")
-	var column := {"x":panel["x"],"w":panel["w"]}
-	var span := func(id: String, height: float = 7.0) -> Dictionary: return {"x":column["x"],"y":o.rect_of(id)["y"],"w":column["w"],"h":height}
-	o.text("title",tr("run.summary.title_win" if won else "run.summary.title_lose"),span.call("title"),"selected",HORIZONTAL_ALIGNMENT_CENTER)
-	o.text("result",tr("run.summary.victory" if won else "run.summary.defeated"),span.call("result",14.0),"selected",HORIZONTAL_ALIGNMENT_CENTER,1,14)
-	var stage := int(flow.room.values.get("stage",0))+1
-	o.text("result_sub",tr("run.summary.sub_win") if won else _death_card_text(),span.call("result_sub"),"normal",HORIZONTAL_ALIGNMENT_CENTER)
-	o.frame("stats","ad_ui_panel_inset",o.rect_of("stats"))
-	var seconds := int(stats["seconds"])
-	var rows: Array = []
-	if flow.room.values.has("stage"):
-		rows.append(["run.summary.l_stage","%d" % stage])
-	rows.append_array([["run.summary.l_rooms","%d" % int(stats["rooms_cleared"])],["run.summary.l_time","%d:%02d" % [seconds/60,seconds%60]],
-		["run.summary.l_kills","%d" % int(stats["kills"])],["run.summary.l_spells","%d" % int(stats["spells_used"])],
-		["run.summary.l_coins","%d" % flow.run.currency]])
-	for i in rows.size():
-		if not o.has_widget("st%d_l" % i):
-			break
-		o.text("st%d_l" % i,tr(rows[i][0]),o.rect_of("st%d_l" % i),"disabled")
-		o.text("st%d_v" % i,rows[i][1],o.rect_of("st%d_v" % i),"selected")
-	# AD-270: the band between the stats frame and the seed row (old discoveries header, never drawn) holds the run summary lines.
-	var sm: Dictionary = RunSummary.build(flow.run,flow.summary(),flow.death_card())
-	var dmg_parts: Array = []
-	for el in sm["damage_by_element"]:
-		dmg_parts.append("%s %d" % [str(el).to_upper(),int(round(float(sm["damage_by_element"][el])))])
-	var band := func(id: String, y: float) -> Dictionary: return {"x":float(column["x"])+8.0,"y":y,"w":float(column["w"])-16.0,"h":7.0}
-	o.text("sum_damage",(tr("run.summary.l_damage")+": "+("  ".join(dmg_parts) if not dmg_parts.is_empty() else "-")).to_upper(),band.call("sum_damage",230.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
-	var combos_line := "%s: %d (CONDUCT %d SHATTER %d)   %s: %d" % [tr("run.summary.l_combos"),int(sm["combos_landed_total"]),int(sm["conduct"]),int(sm["shatter"]),tr("run.summary.l_best_hit"),int(round(float(sm["best_hit"])))]
-	o.text("sum_combos",combos_line.to_upper(),band.call("sum_combos",239.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
-	var coins_line := "%s %d   %s %d" % [tr("run.summary.l_coins_earned"),int(sm["coins_earned"]),tr("run.summary.l_coins_spent"),int(sm["coins_spent"])]
-	o.text("sum_coins",coins_line.to_upper(),band.call("sum_coins",248.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
-	o.text("combo_stats",(tr("run.summary.combo_stats") % [int(stats["reactions_triggered"]),int(stats["elements_used"]),int(stats["spells_crafted"])]).to_upper(),band.call("combo_stats",257.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
-	if str(sm["tip_key"]) != "":
-		o.text("sum_tip",(tr("run.summary.tip_header")+": "+tr(str(sm["tip_key"]))).to_upper(),band.call("sum_tip",264.0),"selected",HORIZONTAL_ALIGNMENT_CENTER)
-	o.frame("hdr_loadout","ad_ui_header_small",o.rect_of("hdr_loadout"))
-	o.text("label_loadout",tr("run.summary.loadout"),_band(o,"hdr_loadout","label_21"),"selected",HORIZONTAL_ALIGNMENT_CENTER)
-	for i in 4:
-		var n := i+1
-		var view: Dictionary = portrait_hud.slot_view(i)
-		var filled: bool = not view.is_empty() and not view["empty"]
-		o.picture("spell_%d" % n,SkinA.region("ad_ui_slot24_ready" if filled else "ad_ui_slot24_empty"),o.rect_of("spell_%d" % n))
-		if not filled:
-			continue
-		var ir: Array = o.widgets["spell_%d" % n]["icon_rect"]
-		o.picture("spell_%d_icon" % n,_rune_art("essence."+str(view["element"])),{"x":ir[0],"y":ir[1],"w":ir[2],"h":ir[3]})
-		o.text("spell_key_%d" % n,str(view["key_label"]),o.rect_of("spell_key_%d" % n),"hover")
-		o.text("spell_nm_%d" % n,str(view["name"]).to_upper(),o.rect_of("spell_nm_%d" % n),"normal")
-	var held: Array = flow.run.artifacts
-	for i in held.size():
-		var id := "art_%d" % (i+1)
-		if not o.has_widget(id):
-			break
-		o.picture(id,SkinA.region("ad_ui_slot24_ready"),o.rect_of(id))
-		var ar: Array = o.widgets[id]["icon_rect"]
-		o.picture(id+"_icon",SkinA.icon_or_mvp("upgrade"),{"x":ar[0],"y":ar[1],"w":ar[2],"h":ar[3]})
-	o.text("seed",(tr("run.summary.seed") % int(stats["seed"])).to_upper(),o.rect_of("seed"),"normal")
+	o.backdrop.visible = false # the view brings its own dim
+	o.content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var sm: Dictionary = RunSummary.build(flow.run,stats,flow.death_card())
+	var card: Dictionary = {} if won else flow.death_card()
+	sm["kills"] = int(stats["kills"])
+	sm["spells_used"] = int(stats["spells_used"])
+	sm["map"] = tr("run.summary.map") % [int(flow.death_card()["stage"]),tr("run.death_card.room") % int(flow.death_card()["room_reached"])]
+	var footer: Array = [(tr("run.summary.seed") % int(stats["seed"])).to_upper()]
 	if save != null:
-		# AD-233: ink line shares the seed row (the seed label is only 84 wide), no layout change.
-		var seed_rect: Dictionary = o.rect_of("seed")
-		o.text("ink",(tr("run.summary.ink") % [int(stats.get("ink_earned",0)),save.ink()]).to_upper(),
-			{"x":float(seed_rect["x"])+88.0,"y":seed_rect["y"],"w":float(o.rect_of("milestone")["w"])-88.0,"h":seed_rect["h"]},"selected",HORIZONTAL_ALIGNMENT_RIGHT)
+		footer.append((tr("run.summary.ink") % [int(stats.get("ink_earned",0)),save.ink()]).to_upper()) # AD-233
 		var totals: Dictionary = save.stats()
 		var best: float = totals["best_time_seconds"]
-		o.text("totals",(tr("run.summary.totals") % [totals["runs"],totals["wins"],
-			("%d:%02d" % [int(best)/60,int(best)%60]) if best >= 0.0 else "--"]).to_upper(),o.rect_of("milestone"),"disabled")
-	var layout_ids: Array = ["btn_new_run","btn_compendium","btn_main_menu"] if won else ["btn_retry_seed","btn_new_run","btn_main_menu"]
-	# The win layout's middle slot (Compendium) keeps the run's Retry same seed action; the lose layout already has it.
-	summary_retry_button = o.button("btn_retry_seed",tr("run.btn.retry").to_upper(),func(): _retry_same_seed(),o.rect_of(layout_ids[1] if won else "btn_retry_seed"))
-	if won:
-		summary_new_seed_button = o.button("btn_new_run",tr("run.btn.new_seed").to_upper(),func(): _new_seed(),o.rect_of("btn_new_run"))
-	else:
-		summary_new_seed_button = o.button("btn_new_run",tr("run.btn.run_again").to_upper(),func(): _run_again(),o.rect_of("btn_new_run"))
-	summary_title_button = o.button("btn_main_menu",tr("run.btn.title").to_upper(),func(): _to_title(),{},"ui.cancel")
-	# AD-234: the layouts have no spare slot; a short button under the row, inside the panel (panel bottom 350, row ends 330).
-	summary_scriptorium_button = o.button("btn_scriptorium",tr("run.btn.scriptorium").to_upper(),_open_scriptorium,{"x":148.0,"y":332.0,"w":108.0,"h":13.0})
-	o.finish(["btn_new_run","btn_retry_seed","btn_main_menu","btn_scriptorium"])
-	if not won and summary_new_seed_button != null:
+		footer.append((tr("run.summary.totals") % [totals["runs"],totals["wins"],
+			("%d:%02d" % [int(best)/60,int(best)%60]) if best >= 0.0 else "--"]).to_upper())
+	var labels := {"rooms_cleared":tr("run.summary.l_rooms"),"time":tr("run.summary.l_time"),"coins":tr("run.summary.l_coins_earned"),
+		"best_hit":tr("run.summary.l_best_hit"),"combos":tr("run.summary.l_combos"),"damage":tr("run.summary.l_damage"),
+		"kills":tr("run.summary.l_kills"),"spells":tr("run.summary.l_spells")}
+	var opts := {"director":_director,"labels":labels,"run_again_text":(tr("run.btn.new_seed") if won else tr("run.btn.run_again")).to_upper(),
+		"menu_text":tr("run.btn.menu").to_upper(),"retry_text":tr("run.btn.retry").to_upper(),"scriptorium_text":tr("run.btn.scriptorium").to_upper(),
+		"on_run_again":(func(): _new_seed()) if won else (func(): _run_again()),"on_menu":func(): _to_title(),
+		"on_retry":func(): _retry_same_seed(),"on_scriptorium":_open_scriptorium,"footer":"   ".join(footer)}
+	var view: Control = RunSummary.build_view(sm,won,card,Vector2i(get_viewport_rect().size),opts)
+	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	o.content.add_child(view)
+	summary_new_seed_button = view.find_child("RunAgainButton",true,false)
+	summary_title_button = view.find_child("MenuButton",true,false)
+	summary_retry_button = view.find_child("RetryButton",true,false)
+	summary_scriptorium_button = view.find_child("ScriptoriumButton",true,false)
+	for pair in [["btn_new_run",summary_new_seed_button],["btn_main_menu",summary_title_button],["btn_retry_seed",summary_retry_button],["btn_scriptorium",summary_scriptorium_button]]:
+		if pair[1] != null:
+			o.buttons[pair[0]] = pair[1]
+	var restore: Node = view.find_child(focused,true,false) if focused != "" else null
+	if restore is Button:
+		restore.grab_focus()
+	elif summary_new_seed_button != null:
 		summary_new_seed_button.grab_focus() # AD-269: Run again is the default focus (keyboard and gamepad)
 
 ## AD-234: Scriptorium overlay above the run summary; closing returns focus to the summary button and refreshes the Ink line.

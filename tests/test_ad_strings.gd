@@ -18,6 +18,8 @@ const ALLOW := {
 	"ui/main_menu.gd": ["NewRunButton", "CreditsButton", "CompendiumButton", "ContinueButton", "ScriptoriumButton", "SettingsButton", "QuitButton"], # node name
 	"ui/pause_menu.gd": ["ResumeButton", "LoadoutButton", "ControlsButton", "SettingsButton", "SaveQuitButton", "OpenReportsButton", "QuitButton", "ConfirmButton", "CancelButton"], # node names
 	"ui/settings_screen.gd": ["Music"], # audio bus name
+	"ui/run_summary.gd": ["VICTORY", "YOU DIED", "Icon", "Name", "Value", "Glyph", "RunTitle", "Header", "MapReached", "CauseIcon", "CauseName",
+		"ElementLegend", "TipIcon", "TipHeader", "TipLabel", "RunAgainButton", "MenuButton", "RetryButton", "ScriptoriumButton", "Footer"], # AD-279 header text (in code by design) and node names
 	"ui/pixel_theme.gd": ["PanelContainer", "Button", "Label", "LineEdit", "OptionButton", "CheckBox", "TabBar", "TabContainer", "HSlider", "CheckButton", "VScrollBar"], # Godot theme type names
 }
 
