@@ -538,5 +538,5 @@ func test_ad_283_d_assets_exported(t) -> void:
 		t.check(ResourceLoader.exists(p),"AD-283 d) exists "+p)
 	t.check(ResourceLoader.exists(ICO_ATLAS),"AD-283 d) exists "+ICO_ATLAS)
 	t.check(FileAccess.file_exists(ICO_INDEX),"AD-283 d) exists "+ICO_INDEX)
-	t.check(ResourceLoader.exists("res://art/export/chr/ad_chr_mage_results.png"),"AD-283 d) exists ad_chr_mage_results.png")
-	t.check(ResourceLoader.exists("res://art/export/prp/ad_prp_results_pedestal.png"),"AD-283 d) exists ad_prp_results_pedestal.png")
+	t.check(ResourceLoader.exists("res://art/export/chr/ad_chr_mage_results.png"),"AD-283 d) exists res://art/export/chr/ad_chr_mage_results.png")
+	t.check(ResourceLoader.exists("res://art/export/prp/ad_prp_results_pedestal.png"),"AD-283 d) exists res://art/export/prp/ad_prp_results_pedestal.png")
