@@ -901,6 +901,75 @@ static func darkness(canvas: CanvasItem, center: Vector2, radius: float, view: V
 		var r: float = radius-float(i)*8.0-4.0
 		canvas.draw_arc(center,r,0.0,TAU,96,Color(0.01,0.01,0.03,0.18*float(4-i)),8.0)
 
+## AD-277: workshop environment from the guild_workshop tile export (2x, hash-variant floor, wall band, rug nine-patch).
+static func _workshop_tile(canvas: CanvasItem, stem: String, tag: String, index: int, dest: Rect2) -> void:
+	var j: Dictionary = _export_json(stem)
+	var t: Dictionary = _manifest[stem]["tags"][tag]
+	var f: Dictionary = j["frames"][int(t["from"]) + index % int(t["frames"])]["frame"]
+	canvas.draw_texture_rect_region(_texs[stem], dest, Rect2(f["x"], f["y"], f["w"], f["h"]))
+
+static func workshop_floor(canvas: CanvasItem, view: Vector2, stem: String) -> void:
+	_export_data()
+	canvas.draw_rect(Rect2(Vector2.ZERO, view), Color("#0f1924"))
+	for gy in int(ceil(view.y / 32.0)):
+		for gx in int(ceil(view.x / 32.0)):
+			var h: int = (gx * 73856093 ^ gy * 19349663 ^ 277 * 83492791) & 0x7fffffff
+			_workshop_tile(canvas, stem, "floor", h, Rect2(Vector2(gx * 32, gy * 32), Vector2(32, 32)))
+
+static func workshop_wall(canvas: CanvasItem, view: Vector2, stem: String) -> void:
+	_export_data()
+	var cols := int(ceil(view.x / 32.0))
+	var rows := int(ceil(view.y / 32.0))
+	for gy in rows:
+		for gx in cols:
+			if gy >= 2 and gx > 0 and gx < cols - 1:
+				continue
+			var h: int = (gx * 19349663 ^ gy * 73856093) & 0x7fffffff
+			_workshop_tile(canvas, stem, "wall", h, Rect2(Vector2(gx * 32, gy * 32), Vector2(32, 32)))
+
+static func workshop_rug(canvas: CanvasItem, area: Rect2, stem: String) -> void:
+	_export_data()
+	var cols := maxi(2, int(round(area.size.x / 32.0)))
+	var rows := maxi(2, int(round(area.size.y / 32.0)))
+	var cw := area.size.x / float(cols)
+	var ch := area.size.y / float(rows)
+	for r in rows:
+		for c in cols:
+			var col := 0 if c == 0 else (2 if c == cols - 1 else 1)
+			var row := 0 if r == 0 else (2 if r == rows - 1 else 1)
+			_workshop_tile(canvas, stem, "rug", row * 3 + col, Rect2(area.position + Vector2(c * cw, r * ch), Vector2(cw + 0.5, ch + 0.5)))
+
+## Footprint of an export prop at foot point `at` (2x); hurtbox slice when present, else the whole canvas.
+static func export_prop_rect(stem: String, at: Vector2) -> Rect2:
+	_export_data()
+	var e: Dictionary = _manifest[stem]
+	var pv := Vector2(float(e["pivot"][0]), float(e["pivot"][1]))
+	var hb: Dictionary = e.get("slices", {}).get("hurtbox", {})
+	if hb.is_empty():
+		return Rect2(at - pv * 2.0, Vector2(float(e["canvas"][0]), float(e["canvas"][1])) * 2.0)
+	return Rect2(at + (Vector2(float(hb["x"]), float(hb["y"])) - pv) * 2.0, Vector2(float(hb["w"]), float(hb["h"])) * 2.0)
+
+static func export_prop(canvas: CanvasItem, stem: String, at: Vector2, tick: int) -> void:
+	var j: Dictionary = _export_json(stem)
+	var e: Dictionary = _manifest[stem]
+	var tags: Dictionary = e["tags"]
+	var tag: Dictionary = tags["idle"] if tags.has("idle") else (tags["lit"] if tags.has("lit") else tags[tags.keys()[0]])
+	var ms: Array = tag["ms"]
+	var total := 0
+	for m in ms:
+		total += int(m)
+	var elapsed := (tick * 1000 / 60) % maxi(1, total)
+	var idx := 0
+	var acc := 0
+	for i in ms.size():
+		acc += int(ms[i])
+		if elapsed < acc:
+			idx = i
+			break
+	var f: Dictionary = j["frames"][int(tag["from"]) + idx]["frame"]
+	var pv := Vector2(float(e["pivot"][0]), float(e["pivot"][1]))
+	canvas.draw_texture_rect_region(_texs[stem], Rect2(at - pv * 2.0, Vector2(f["w"], f["h"]) * 2.0), Rect2(f["x"], f["y"], f["w"], f["h"]))
+
 static func _tile_floor_export(canvas: CanvasItem, view: Rect2, offset: Vector2, stage: int) -> void:
 	_export_data()
 	var fl: Dictionary = _map["floor"]

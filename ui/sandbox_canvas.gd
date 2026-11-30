@@ -17,6 +17,35 @@ var shrine_prompt_at := Vector2.INF
 ## AD-276: debug labels are off by default and never drawn in release builds.
 var show_debug := false
 var _last_actor_at := Vector2.INF
+## AD-277: workshop environment layout (data), cached.
+const WORKSHOP_LAYOUT_PATH := "res://world/data/workshop_layout.json"
+static var _workshop_layout: Dictionary = {}
+
+static func workshop_layout() -> Dictionary:
+	if _workshop_layout.is_empty():
+		var parsed = JSON.parse_string(FileAccess.get_file_as_string(WORKSHOP_LAYOUT_PATH))
+		if parsed is Dictionary:
+			_workshop_layout = parsed
+	return _workshop_layout
+
+## Resolves the merchant, exit and dressing props to [{id, art, at, rect}] in view pixels.
+static func resolve_layout(layout: Dictionary, view: Vector2) -> Array:
+	var out: Array = []
+	var entries: Array = []
+	var m: Dictionary = layout.get("merchant", {})
+	if not m.is_empty():
+		entries.append({"id": "merchant", "art": str(m.get("art", "")), "at": Vector2(float(m.get("x", 0)) * view.x, float(m.get("y", 0)) * view.y)})
+	var ex: Dictionary = layout.get("exit", {})
+	if not ex.is_empty():
+		# Matches ui/run_controller.gd desk_door_position().
+		entries.append({"id": "exit", "art": str(ex.get("art", "")), "at": Vector2(view.x - 44.0, view.y * 0.5)})
+	for p in layout.get("props", []):
+		entries.append({"id": str(p.get("id", "")), "art": str(p.get("art", "")), "at": Vector2(float(p.get("x", 0)) * view.x, float(p.get("y", 0)) * view.y)})
+	for e in entries:
+		if Art.export_manifest().has(e["art"]):
+			e["rect"] = Art.export_prop_rect(e["art"], e["at"])
+			out.append(e)
+	return out
 
 ## AD-276: mage animation for the workshop, mirrors combat's idle/walk/cast selection.
 static func mage_anim(aim: Vector2, actor_pos: Vector2, tick: int, moving: bool, casting: bool) -> Dictionary:
@@ -52,12 +81,20 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 func _draw() -> void:
-	Art.tile_floor(self,Rect2(Vector2.ZERO,size),Vector2.ZERO,0)
+	var layout := workshop_layout()
+	Art.workshop_floor(self,size,str(layout.get("floor_asset","")))
+	Art.workshop_wall(self,size,str(layout.get("wall_asset","")))
+	var pa: Dictionary = layout.get("practice_area",{})
+	if not pa.is_empty():
+		Art.workshop_rug(self,Rect2(float(pa["x"])*size.x,float(pa["y"])*size.y,float(pa["w"])*size.x,float(pa["h"])*size.y),str(layout.get("floor_asset","")))
 	if runner == null or not runner.initialized:
 		return
 	var tick: int = runner.clock.tick
+	for it in resolve_layout(layout,size):
+		if str(it["id"]) != "exit":
+			Art.export_prop(self,str(it["art"]),it["at"],tick)
 	if door_at != Vector2.INF:
-		Art.portal(self,door_at,door_open,tick)
+		Art.export_prop(self,str(layout.get("exit",{}).get("art","")),door_at,tick)
 		_label(door_at+Vector2(-30,-39),tr("hud.exit_door") if door_open else tr("hud.exit_locked"),Color.WHITE,14)
 	if shrine_room_key != "" and not shrine_objects.is_empty():
 		var centre := Vector2.ZERO
