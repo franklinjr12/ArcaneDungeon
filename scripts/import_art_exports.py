@@ -28,6 +28,10 @@ Actors (AD-065): python3 scripts/import_art_exports.py --actors  copies the mage
 (no cards, AD-063 nested) to art/export/actors/ and writes actors/actors_manifest.json only.
 AD-200 adds AD-214 r2 (elite adept, decoy, skull, blink sigil) and AD-215 (elite/small storm crystal) actors and the "sheets"
 section (AD-215 storm beam + layout -> vfx/, AD-222 water states -> til/): use --source /workspace/art/arcane_dungeon.
+
+Workshop dressing (AD-282): python3 scripts/import_art_exports.py --source /workspace/art/arcane_dungeon --rows AD-281 --append
+AD-281 is a FLAT row (FLAT_ROWS): final files sit in <row>/ itself (no export/, no cards; id = <row>-<stem>); preview/ and tools/
+are ignored. --append keeps every existing manifest entry and adds only new ones (a duplicate stem is an error).
 """
 import argparse
 import json
@@ -55,6 +59,7 @@ ARTIFACT_ROW = "AD-115"
 ARTIFACT_FILES = ["ad_ico_artifacts_atlas_16.png", "ad_ico_artifacts_atlas_16_glow.png", "ad_ico_artifacts_atlas_32_icon.png",
                   "ad_ico_artifacts_atlas_32_icon_glow.png", "ad_ico_artifacts_atlas_32_card.png", "ad_ico_artifacts_index.json"]
 # AD-100 arena level variants are pngs only; the r3 copies in AD-099 are authoritative
+FLAT_ROWS = {"AD-281"}
 SIDE_PNGS = [("AD-100", "AD-099", "arena", "ad_til_archivist_arena_lvl_")]
 
 
@@ -89,7 +94,7 @@ def artifact_entry(row, rowdir, dest, copies, errors):
 def find_row(sources, row, row_dirs=None):
     rel = (row_dirs or {}).get(row, row)
     for s in sources:
-        if (s / rel / "export").is_dir():
+        if (s / rel / "export").is_dir() or (row in FLAT_ROWS and (s / rel).is_dir()):
             return s / rel
     return None
 
@@ -136,8 +141,9 @@ def is_side_file(stem, cards, rowdir):
 
 
 def build_entry(stem, row, rowdir, cards, errors):
-    jpath = rowdir / "export" / (stem + ".json")
-    ppath = rowdir / "export" / (stem + ".png")
+    exp = "" if row in FLAT_ROWS else "export"
+    jpath = rowdir / exp / (stem + ".json")
+    ppath = rowdir / exp / (stem + ".png")
     data = json.loads(jpath.read_text())
     card = card_for(stem, cards)
     if card is None:
@@ -445,6 +451,7 @@ def main():
     ap.add_argument("--row-dir", action="append", default=[], metavar="ROW=RELPATH",
                     help="use <source>/RELPATH instead of <source>/ROW for this row")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--append", action="store_true", help="add the given rows to the existing manifest.json, keeping its entries")
     ap.add_argument("--actors", action="store_true", help="import actor animation sheets only (AD-065)")
     a = ap.parse_args()
     if a.actors:
@@ -456,6 +463,22 @@ def main():
         rowdir = find_row(sources, row, row_dirs)
         if rowdir is None:
             errors.append(f"{row}: export dir not found in {[str(s) for s in sources]}")
+            continue
+        if row in FLAT_ROWS:
+            for j in sorted(rowdir.glob("*.json")):
+                if j.stem.endswith(("_glow", "_mask")):
+                    continue
+                e = build_entry(j.stem, row, rowdir, {j.stem: {"id": f"{row}-{j.stem}"}}, errors)
+                if e is None:
+                    continue
+                if j.stem in assets:
+                    errors.append(f"{j.stem}: duplicate stem")
+                assets[j.stem] = e
+                copies += [(j, a.dest / e["category"] / j.name), (j.with_suffix(".png"), a.dest / e["category"] / (j.stem + ".png"))]
+                gp = j.with_name(j.stem + "_glow.png")
+                if gp.is_file():
+                    e["glow"] = f"res://art/export/{e['category']}/{gp.name}"
+                    copies.append((gp, a.dest / e["category"] / gp.name))
             continue
         cards = load_cards(rowdir)
         for src_row in CARD_FROM.get(row, []):
@@ -509,7 +532,16 @@ def main():
     if errors:
         print("import_art_exports: FAILED\n  " + "\n  ".join(errors), file=sys.stderr)
         return 1
-    manifest = json.dumps({"version": 1, "source_rows": list(a.rows), "assets": assets},
+    rows_out = list(a.rows)
+    if a.append:
+        old = json.loads((a.dest / "manifest.json").read_text())
+        dup = [k for k in assets if k in old["assets"]]
+        if dup:
+            print("import_art_exports: FAILED\n  duplicate stems vs manifest: " + ", ".join(dup), file=sys.stderr)
+            return 1
+        assets = {**old["assets"], **assets}
+        rows_out = old["source_rows"] + [r for r in a.rows if r not in old["source_rows"]]
+    manifest = json.dumps({"version": 1, "source_rows": rows_out, "assets": assets},
                           sort_keys=True, indent=1) + "\n"
     if a.check:
         print(f"OK: {len(assets)} assets")
