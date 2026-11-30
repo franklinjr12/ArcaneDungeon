@@ -347,6 +347,14 @@ func _build_top_bar() -> void:
 	get_viewport().size_changed.connect(_layout_top_bar)
 	_layout_top_bar()
 
+## Workshop header layout: room title top-centre, pause hint in the top-right corner, both inside the safe margin.
+static func workshop_header_rects(view: Vector2) -> Dictionary:
+	var margin := float(maxi(SCREEN_MARGIN,16))
+	var pause := Rect2(Vector2(view.x-margin-120.0,margin),Vector2(120,34))
+	var width := minf(520.0,view.x-2.0*(120.0+margin+16.0))
+	var title := Rect2(Vector2((view.x-width)/2.0,margin),Vector2(width,34))
+	return {"title": title,"pause": pause}
+
 ## Pixel-scale and HUD-free top edge for the top bar. While the arena HUD is up (combat), the buttons sit left of the
 ## artifact column and below the boss block; in the workshop (no HUD) they keep the original top-right spot.
 func _layout_top_bar() -> void:
@@ -368,6 +376,19 @@ func _layout_top_bar() -> void:
 	loadout_view_button.position = Vector2(right-120-8-150,top)
 	loadout_view_button.size = Vector2(150,34)
 	objective_panel.position = Vector2(SCREEN_MARGIN+4,SCREEN_MARGIN+HUD_STATUS_BOTTOM*sc+4.0 if hud_up else edge)
+	objective.custom_minimum_size.x = 360
+	objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if not hud_up and flow != null and flow.mode == "workshop":
+		var rects := workshop_header_rects(view)
+		var title_rect: Rect2 = rects["title"]
+		var pause_rect: Rect2 = rects["pause"]
+		pause_button.position = pause_rect.position
+		pause_button.size = pause_rect.size
+		loadout_view_button.position = Vector2(pause_rect.position.x-8.0-150.0,pause_rect.position.y)
+		objective.custom_minimum_size.x = title_rect.size.x
+		objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		objective_panel.position = title_rect.position
+		objective_panel.size = Vector2(title_rect.size.x,objective_panel.size.y)
 	top_toasts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP,Control.PRESET_MODE_MINSIZE)
 	top_toasts.offset_left = -230
 	top_toasts.offset_right = 230

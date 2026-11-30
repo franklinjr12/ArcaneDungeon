@@ -28,10 +28,13 @@ static func mage_anim(aim: Vector2, actor_pos: Vector2, tick: int, moving: bool,
 		return {"tag":tag,"elapsed":tick%maxi(1,Art.actor_tag_ticks("mage",tag)),"face_left":face}
 	return {"tag":("walk_" if moving else "idle_")+dir,"elapsed":tick,"loop":true,"face_left":face}
 
+static func tr_mage_label() -> String:
+	return TranslationServer.translate("combat." + "mage_label")
+
 static func debug_label_strings(release: bool, runner_target_ids: Array) -> Array:
 	if release:
 		return []
-	var out: Array = ["MAGE"]
+	var out: Array = [tr_mage_label()]
 	for id in runner_target_ids:
 		out.append("#"+str(id))
 	return out
