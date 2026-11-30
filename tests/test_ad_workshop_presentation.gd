@@ -14,6 +14,10 @@ func run(t) -> void:
 	test_ad_277_b_props_have_art_and_data_layout(t)
 	test_ad_277_c_lighting_vignette_consistent(t)
 	test_ad_277_d_no_prop_overlaps(t)
+	test_ad_282_a_no_void_wire_or_raw_labels(t)
+	test_ad_282_b_props_never_block(t)
+	test_ad_282_c_desk_interact_tag(t)
+	test_ad_282_d_digits_from_engine(t)
 
 func _csv_value(key: String) -> String:
 	for line in FileAccess.get_file_as_string("res://i18n/strings_en.csv").split("\n"):
@@ -115,7 +119,7 @@ func test_ad_277_b_props_have_art_and_data_layout(t) -> void:
 	t.equal(str(l.get("merchant", {}).get("art", "")), "ad_prp_guild_stall", "AD-277b merchant art")
 	t.equal(str(l.get("exit", {}).get("art", "")), "ad_prp_workshop_exit", "AD-277b exit art")
 	var props: Array = l.get("props", [])
-	t.check(props.size() >= 3 and props.size() <= 6, "AD-277b 3 to 6 dressing props (got %d)" % props.size())
+	t.check(props.size() >= 3 and props.size() <= 12, "AD-277b 3 to 12 dressing props (got %d)" % props.size())
 	_asset_ok(t, str(l.get("merchant", {}).get("art", "")), "merchant")
 	_asset_ok(t, str(l.get("exit", {}).get("art", "")), "exit")
 	for p in props:
@@ -175,6 +179,10 @@ func test_ad_277_d_no_prop_overlaps(t) -> void:
 		for it in items:
 			var id := str(it.get("id", ""))
 			var r: Rect2 = it["rect"]
+			if bool(it.get("decor", false)):
+				# AD-282: decor is drawn only (floor decals, wall hangings, lamps); it never blocks, so it only has to stay in the view.
+				t.check(Rect2(Vector2.ZERO, view).encloses(r), "AD-277d decor %s inside view at %s" % [id, view])
+				continue
 			t.check(safe.encloses(r), "AD-277d %s inside view margin at %s" % [id, view])
 			t.check(FileAccess.file_exists(str(Art.export_manifest().get(str(it.get("art", "")), {}).get("png", ""))), "AD-277d %s has art at %s" % [id, view])
 			if id == "exit":
@@ -193,3 +201,117 @@ func test_ad_277_d_no_prop_overlaps(t) -> void:
 func _rect_hits_disc(r: Rect2, c: Vector2, radius: float) -> bool:
 	var nearest := Vector2(clampf(c.x, r.position.x, r.end.x), clampf(c.y, r.position.y, r.end.y))
 	return nearest.distance_to(c) <= radius
+
+
+## AD-282: AD-281 dressing art imported and placed through the data layout.
+const RENDERER := "res://ui/pixel_art_renderer.gd"
+const AD282_KEYS := ["ad_prp_sigil_desk", "ad_prp_practice_mat", "ad_prp_target_post", "ad_ui_name_plate", "ad_til_workshop_border", "ad_prp_rune_lamp", "ad_prp_crate_cluster", "ad_prp_notice_board", "ad_prp_wall_shelf_a", "ad_prp_wall_shelf_b", "ad_prp_rug_workshop", "ad_prp_workshop_exit", "ad_ui_interact_plate"]
+
+func test_ad_282_a_no_void_wire_or_raw_labels(t) -> void:
+	var src := FileAccess.get_file_as_string(CANVAS)
+	var rsrc := FileAccess.get_file_as_string(RENDERER)
+	t.check(not src.contains("_label("), "AD-282a canvas no longer calls _label(")
+	t.check(not src.contains("#13232a") and not src.contains("#bf5448"), "AD-282a canvas no flat HP bar rects")
+	var m: Dictionary = Art.export_manifest()
+	for k in AD282_KEYS:
+		t.check(m.has(k), "AD-282a manifest has %s" % k)
+		if m.has(k):
+			t.check(FileAccess.file_exists(str(m[k].get("png", ""))), "AD-282a %s png exists" % k)
+	for f in ["workshop_border", "name_plate", "target_post"]:
+		t.check(rsrc.contains("static func %s(" % f), "AD-282a renderer has static func %s" % f)
+		t.check(src.contains(f + "("), "AD-282a canvas calls %s" % f)
+	var l := _layout()
+	var desk: Dictionary = l.get("sigil_desk", {})
+	t.check(desk.has("art") and desk.has("x") and desk.has("y"), "AD-282a layout sigil_desk has art, x, y")
+	t.check(l.get("practice_mat", null) is Dictionary, "AD-282a layout practice_mat dict")
+	t.check(l.get("name_plates", null) is Array and l.get("name_plates", []).size() >= 1, "AD-282a layout name_plates array")
+	var ids := {}
+	for p in l.get("props", []):
+		ids[str(p.get("art", ""))] = true
+	for k in ["ad_prp_rune_lamp", "ad_prp_crate_cluster", "ad_prp_notice_board", "ad_prp_wall_shelf_a", "ad_prp_wall_shelf_b", "ad_prp_rug_workshop"]:
+		t.check(ids.has(k), "AD-282a layout props use %s" % k)
+
+func test_ad_282_b_props_never_block(t) -> void:
+	var script = load(CANVAS)
+	var ok: bool = script != null and script.has_method("resolve_layout") and script.has_method("workshop_layout")
+	t.check(ok, "AD-282b canvas has workshop_layout and resolve_layout")
+	if not ok:
+		return
+	var layout: Dictionary = script.workshop_layout()
+	var runner = RunnerScript.new(7)
+	runner.fill_targets()
+	var spawn: Vector2 = runner.actor.position
+	var dummies: Array = []
+	for tg in runner.targets.all():
+		if tg.id != runner.actor.id:
+			dummies.append({"p": tg.position, "r": float(tg.radius)})
+	var zone: Rect2 = Rect2()
+	var sl: Dictionary = Art.export_manifest().get("ad_prp_sigil_desk", {}).get("slices", {})
+	t.check(sl.has("interact_zone"), "AD-282b sigil desk has interact_zone slice")
+	for view in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		var items: Array = script.resolve_layout(layout, view)
+		var by_id := {}
+		for it in items:
+			by_id[str(it.get("id", ""))] = it
+		for id in ["sigil_desk", "practice_mat", "exit"]:
+			t.check(by_id.has(id), "AD-282b %s resolved at %s" % [id, view])
+		if not (by_id.has("sigil_desk") and by_id.has("exit")):
+			continue
+		var pa: Dictionary = layout.get("practice_area", {})
+		var practice := Rect2(float(pa.get("x", 0)) * view.x, float(pa.get("y", 0)) * view.y, float(pa.get("w", 0)) * view.x, float(pa.get("h", 0)) * view.y)
+		var exit_rect: Rect2 = by_id["exit"]["rect"]
+		var safe := Rect2(Vector2(16, 16), view - Vector2(32, 32))
+		var view_rect := Rect2(Vector2.ZERO, view)
+		var checked: Array = []
+		for it in items:
+			var id := str(it.get("id", ""))
+			var r: Rect2 = it["rect"]
+			if bool(it.get("decor", false)):
+				t.check(view_rect.encloses(r), "AD-282b decor %s inside view at %s" % [id, view])
+				continue
+			t.check(safe.encloses(r), "AD-282b %s inside safe margin at %s" % [id, view])
+			t.check(not _rect_hits_disc(r, spawn, 32.0), "AD-282b %s clear of spawn at %s" % [id, view])
+			for d in dummies:
+				t.check(not _rect_hits_disc(r, d["p"], d["r"] + 16.0), "AD-282b %s clear of dummy at %s" % [id, view])
+			if id != "exit":
+				t.check(not r.intersects(exit_rect), "AD-282b %s clear of exit at %s" % [id, view])
+				t.check(not r.intersects(practice), "AD-282b %s clear of practice area at %s" % [id, view])
+			for o in checked:
+				t.check(not r.intersects(o["rect"]), "AD-282b %s does not overlap %s at %s" % [id, o["id"], view])
+			checked.append({"id": id, "rect": r})
+		if sl.has("interact_zone"):
+			var z: Dictionary = sl["interact_zone"]
+			var zr: Rect2 = by_id["sigil_desk"].get("zone", Rect2())
+			t.check(zr.size != Vector2.ZERO, "AD-282b sigil desk item carries zone rect at %s" % view)
+			t.check(view_rect.encloses(zr), "AD-282b desk interact zone inside view at %s" % view)
+			t.check(not zr.intersects(exit_rect), "AD-282b desk interact zone clear of exit at %s" % view)
+
+func test_ad_282_c_desk_interact_tag(t) -> void:
+	var script = load(CANVAS)
+	var ok: bool = script != null and script.has_method("desk_in_range")
+	t.check(ok, "AD-282c canvas has static desk_in_range")
+	var src := FileAccess.get_file_as_string(CANVAS)
+	t.check(src.contains("'interact'") or src.contains("\"interact\""), "AD-282c canvas references interact tag")
+	t.check(src.contains("'active'") or src.contains("\"active\""), "AD-282c canvas references plate frame active")
+	if not ok:
+		return
+	var view := Vector2(1280, 720)
+	var layout: Dictionary = script.workshop_layout()
+	var items: Array = script.resolve_layout(layout, view)
+	var desk := Vector2.ZERO
+	for it in items:
+		if str(it.get("id", "")) == "sigil_desk":
+			desk = (it["rect"] as Rect2).get_center()
+	var runner = RunnerScript.new(7)
+	runner.fill_targets()
+	t.check(script.desk_in_range(desk, view), "AD-282c desk_in_range true at desk")
+	t.check(not script.desk_in_range(runner.actor.position, view), "AD-282c desk_in_range false at spawn")
+
+func test_ad_282_d_digits_from_engine(t) -> void:
+	var rsrc := FileAccess.get_file_as_string(RENDERER)
+	var src := FileAccess.get_file_as_string(CANVAS)
+	t.check(rsrc.contains("static func draw_digit("), "AD-282d renderer has static draw_digit")
+	t.check(rsrc.contains("glyph_area"), "AD-282d draw_digit uses glyph_area slice")
+	t.check(src.contains("draw_digit("), "AD-282d canvas calls draw_digit")
+	t.check(not src.contains("\"#\"+str("), "AD-282d no '#'+str( label in canvas")
+	t.check(not src.contains("debug_label_strings(false"), "AD-282d no debug_label_strings in release draw path")

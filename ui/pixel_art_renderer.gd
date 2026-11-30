@@ -910,7 +910,7 @@ static func _workshop_tile(canvas: CanvasItem, stem: String, tag: String, index:
 
 static func workshop_floor(canvas: CanvasItem, view: Vector2, stem: String) -> void:
 	_export_data()
-	canvas.draw_rect(Rect2(Vector2.ZERO, view), Color("#0f1924"))
+	# AD-282: tiles cover the whole view (ceil), so no navy void rect is drawn underneath.
 	for gy in int(ceil(view.y / 32.0)):
 		for gx in int(ceil(view.x / 32.0)):
 			var h: int = (gx * 73856093 ^ gy * 19349663 ^ 277 * 83492791) & 0x7fffffff
@@ -919,13 +919,10 @@ static func workshop_floor(canvas: CanvasItem, view: Vector2, stem: String) -> v
 static func workshop_wall(canvas: CanvasItem, view: Vector2, stem: String) -> void:
 	_export_data()
 	var cols := int(ceil(view.x / 32.0))
-	var rows := int(ceil(view.y / 32.0))
-	for gy in rows:
-		for gx in cols:
-			if gy >= 2 and gx > 0 and gx < cols - 1:
-				continue
-			var h: int = (gx * 19349663 ^ gy * 73856093) & 0x7fffffff
-			_workshop_tile(canvas, stem, "wall", h, Rect2(Vector2(gx * 32, gy * 32), Vector2(32, 32)))
+	# AD-282: shipped wall fronts form the third back-wall row; cap_n and wall_upper (workshop_border) sit above it.
+	for gx in range(1, cols - 1):
+		var h: int = (gx * 19349663 ^ 2 * 73856093) & 0x7fffffff
+		_workshop_tile(canvas, stem, "wall", h, Rect2(Vector2(gx * 32, 64), Vector2(32, 32)))
 
 static func workshop_rug(canvas: CanvasItem, area: Rect2, stem: String) -> void:
 	_export_data()
@@ -950,10 +947,18 @@ static func export_prop_rect(stem: String, at: Vector2) -> Rect2:
 	return Rect2(at + (Vector2(float(hb["x"]), float(hb["y"])) - pv) * 2.0, Vector2(float(hb["w"]), float(hb["h"])) * 2.0)
 
 static func export_prop(canvas: CanvasItem, stem: String, at: Vector2, tick: int) -> void:
+	export_prop_tag(canvas, stem, "", at, tick)
+
+## AD-282: draws an export prop with an explicit tag ("" = idle/lit/first), optional glow side file (~40%) at 2x.
+static func export_prop_tag(canvas: CanvasItem, stem: String, tag_name: String, at: Vector2, tick: int, glow: bool = false) -> void:
 	var j: Dictionary = _export_json(stem)
 	var e: Dictionary = _manifest[stem]
 	var tags: Dictionary = e["tags"]
-	var tag: Dictionary = tags["idle"] if tags.has("idle") else (tags["lit"] if tags.has("lit") else tags[tags.keys()[0]])
+	var tag: Dictionary
+	if tag_name != "" and tags.has(tag_name):
+		tag = tags[tag_name]
+	else:
+		tag = tags["idle"] if tags.has("idle") else (tags["lit"] if tags.has("lit") else tags[tags.keys()[0]])
 	var ms: Array = tag["ms"]
 	var total := 0
 	for m in ms:
@@ -968,7 +973,185 @@ static func export_prop(canvas: CanvasItem, stem: String, at: Vector2, tick: int
 			break
 	var f: Dictionary = j["frames"][int(tag["from"]) + idx]["frame"]
 	var pv := Vector2(float(e["pivot"][0]), float(e["pivot"][1]))
-	canvas.draw_texture_rect_region(_texs[stem], Rect2(at - pv * 2.0, Vector2(f["w"], f["h"]) * 2.0), Rect2(f["x"], f["y"], f["w"], f["h"]))
+	var dest := Rect2(at - pv * 2.0, Vector2(f["w"], f["h"]) * 2.0)
+	var src := Rect2(f["x"], f["y"], f["w"], f["h"])
+	canvas.draw_texture_rect_region(_texs[stem], dest, src)
+	if glow and e.has("glow"):
+		if not _glow_texs.has(stem):
+			_glow_texs[stem] = load(str(e["glow"]))
+		canvas.draw_texture_rect_region(_glow_texs[stem], dest, src, Color(1, 1, 1, 0.4))
+
+## One frame of a tagged export asset drawn into `dest` (frame `index` within the tag).
+static func export_tag_frame(canvas: CanvasItem, stem: String, tag_name: String, index: int, dest: Rect2) -> void:
+	var j: Dictionary = _export_json(stem)
+	var t: Dictionary = _manifest[stem]["tags"][tag_name]
+	var f: Dictionary = j["frames"][int(t["from"]) + index % int(t["frames"])]["frame"]
+	canvas.draw_texture_rect_region(_texs[stem], dest, Rect2(f["x"], f["y"], f["w"], f["h"]))
+
+static var _glow_texs: Dictionary = {}
+
+## AD-282: workshop room border from ad_til_workshop_border (16 px tiles at 2x). Row 0 = cap_n, row 1 = wall_upper (8/9),
+## sides cap_w/cap_e, bottom cap_s, four corners; the ring covers the view edge so no void shows.
+static func workshop_border(canvas: CanvasItem, view: Vector2, stem: String) -> void:
+	_export_data()
+	var cols := int(ceil(view.x / 32.0))
+	var rows := int(ceil(view.y / 32.0))
+	var right := view.x - 32.0
+	var bottom := view.y - 32.0
+	for gx in range(1, cols - 1):
+		var x := minf(float(gx) * 32.0, right)
+		export_tag_frame(canvas, stem, "cap_n", 0, Rect2(x, 0, 32, 32))
+		export_tag_frame(canvas, stem, "wall_upper", gx % 2, Rect2(x, 32, 32, 32))
+		export_tag_frame(canvas, stem, "cap_s", 0, Rect2(x, bottom, 32, 32))
+	for gy in range(1, rows - 1):
+		var y := minf(float(gy) * 32.0, bottom)
+		export_tag_frame(canvas, stem, "cap_w", 0, Rect2(0, y, 32, 32))
+		export_tag_frame(canvas, stem, "cap_e", 0, Rect2(right, y, 32, 32))
+	export_tag_frame(canvas, stem, "corner_nw", 0, Rect2(0, 0, 32, 32))
+	export_tag_frame(canvas, stem, "corner_ne", 0, Rect2(right, 0, 32, 32))
+	export_tag_frame(canvas, stem, "corner_sw", 0, Rect2(0, bottom, 32, 32))
+	export_tag_frame(canvas, stem, "corner_se", 0, Rect2(right, bottom, 32, 32))
+
+const M5X7 := "res://art/export/fnt/arc_fnt_m5x7.png"
+## Glyph ink x-range per ASCII 32..127 in the 8x8 cell atlas (16 columns), from the shipped atlas.
+const M5X7_X0 := "032001032211213112111111113021110111111112111111111111111110000101111111121111111111111111100000"
+const M5X7_X1 := "034005034455353554555555553055450555555554555555555555555550000505555555545555555555555555500000"
+static var _m5x7_tex: Texture2D
+
+static func _m5x7_index(ch: String) -> int:
+	var c := ch.unicode_at(0)
+	return c - 32 if c >= 32 and c < 128 else 31 # '?' for anything outside ASCII
+
+## Text width in art px (glyph ink + 1 px gap; space = 3).
+static func bitmap_text_width(text: String) -> int:
+	var w := 0
+	for k in text.length():
+		var i := _m5x7_index(text.substr(k, 1))
+		w += 3 if i == 0 else int(M5X7_X1[i]) - int(M5X7_X0[i]) + 2
+	return maxi(0, w - 1)
+
+## Draws `text` with the shipped m5x7 atlas at art-pixel position `at` (2x scale; glyphs are already #E9F2E5).
+static func bitmap_text(canvas: CanvasItem, text: String, at: Vector2, scale: float = 2.0) -> void:
+	if _m5x7_tex == null:
+		_m5x7_tex = load(M5X7)
+	var x := 0.0
+	for k in text.length():
+		var i := _m5x7_index(text.substr(k, 1))
+		if i == 0:
+			x += 3.0
+			continue
+		var x0 := int(M5X7_X0[i])
+		var gw := int(M5X7_X1[i]) - x0 + 1
+		var src := Rect2((i % 16) * 8 + x0, (i / 16) * 8, gw, 7)
+		canvas.draw_texture_rect_region(_m5x7_tex, Rect2(at + Vector2(x, 0) * scale, Vector2(gw, 7) * scale), src)
+		x += float(gw + 1)
+
+const NAME_PLATE := "ad_ui_name_plate"
+## AD-282: in-world name plate (9-slice, margins 4). `centre_top` = top centre of the object; plate sits 4 px above it.
+## Returns the plate rect. `frame` = "hanging" (objects/NPCs) or "active" (gold, interact available).
+static func name_plate(canvas: CanvasItem, centre_top: Vector2, text: String, frame: String = "hanging", view_w: float = 0.0) -> Rect2:
+	_export_data()
+	var tw := bitmap_text_width(text)
+	var size := Vector2(float(tw + 10), 15.0) * 2.0
+	if view_w > 0.0: # keep the plate inside the room border (32 px) and the view
+		centre_top.x = clampf(centre_top.x, 36.0 + size.x * 0.5, maxf(36.0 + size.x * 0.5, view_w - 36.0 - size.x * 0.5))
+	var rect := Rect2(Vector2(centre_top.x - size.x * 0.5, centre_top.y - 4.0 - size.y).round(), size)
+	var j: Dictionary = _export_json(NAME_PLATE)
+	var t: Dictionary = _manifest[NAME_PLATE]["tags"][frame]
+	var f: Dictionary = j["frames"][int(t["from"])]["frame"]
+	var tex: Texture2D = _texs[NAME_PLATE]
+	var m := 4.0
+	var sx := [0.0, m, 16.0 - m, 16.0]
+	var dx := [0.0, m * 2.0, size.x - m * 2.0, size.x]
+	var sy := [0.0, m, 16.0 - m, 16.0]
+	var dy := [0.0, m * 2.0, size.y - m * 2.0, size.y]
+	for iy in 3:
+		for ix in 3:
+			canvas.draw_texture_rect_region(tex,
+				Rect2(rect.position + Vector2(dx[ix], dy[iy]), Vector2(dx[ix + 1] - dx[ix], dy[iy + 1] - dy[iy])),
+				Rect2(float(f["x"]) + sx[ix], float(f["y"]) + sy[iy], sx[ix + 1] - sx[ix], sy[iy + 1] - sy[iy]))
+	bitmap_text(canvas, text, rect.position + Vector2(5, 4) * 2.0)
+	return rect
+
+## AD-282: keycap prompt (ad_ui_interact_plate, `pulse` frame) with the key text in its glyph_area; sits with its bottom edge at `centre_bottom`.
+static func interact_key_plate(canvas: CanvasItem, centre_bottom: Vector2, key_text: String) -> void:
+	_export_data()
+	var stem := "ad_ui_interact_plate"
+	if not _manifest.has(stem):
+		return
+	var dest := Rect2((centre_bottom - Vector2(16.0, 24.0)).round(), Vector2(32, 24))
+	export_tag_frame(canvas, stem, "pulse", 0, dest)
+	var gl: Dictionary = _manifest[stem]["slices"]["glyph_area"]
+	var tw := bitmap_text_width(key_text)
+	bitmap_text(canvas, key_text, dest.position + (Vector2(float(gl["x"]) + (float(gl["w"]) - float(tw)) * 0.5, 2.0)) * 2.0)
+
+## AD-282: HP bar from the shipped ad_ui_bar_hp (9-slice margins 3); `frac` of the baked fill stays, the rest is cleared.
+## `centre_bottom` = bottom centre of the bar.
+static func hp_bar(canvas: CanvasItem, centre_bottom: Vector2, frac: float, width_art: int = 24) -> void:
+	_export_data()
+	var stem := "ad_ui_bar_hp"
+	if not _manifest.has(stem):
+		return
+	var w := float(width_art) * 2.0
+	var origin := (centre_bottom - Vector2(w * 0.5, 20.0)).round()
+	var f: Dictionary = _export_json(stem)["frames"][0]["frame"]
+	var tex: Texture2D = _texs[stem]
+	# [src x0, src x1, dest x, dest w]: 3 px caps and a stretched middle
+	for p in [[0.0, 3.0, 0.0, 6.0], [3.0, 13.0, 6.0, w - 12.0], [13.0, 16.0, w - 6.0, 6.0]]:
+		canvas.draw_texture_rect_region(tex, Rect2(origin + Vector2(float(p[2]), 0.0), Vector2(float(p[3]), 20.0)),
+			Rect2(float(f["x"]) + float(p[0]), float(f["y"]), float(p[1]) - float(p[0]), 10.0))
+	frac = clampf(frac, 0.0, 1.0)
+	var inner := w - 12.0
+	var gone := inner * (1.0 - frac)
+	if gone > 0.0:
+		canvas.draw_rect(Rect2(origin + Vector2(6.0 + inner - gone, 6.0), Vector2(gone, 8.0)), Color("#020c13"))
+
+## 3x5 digit bitmaps 1..7 (rows top to bottom, bit 2 = left column).
+const DIGITS := {1: [2, 6, 2, 2, 7], 2: [7, 1, 7, 4, 7], 3: [7, 1, 7, 1, 7], 4: [5, 5, 7, 1, 1], 5: [7, 4, 7, 1, 7], 6: [7, 4, 7, 5, 7], 7: [7, 1, 2, 2, 2]}
+
+## AD-282: engine-drawn digit inside the target_post glyph_area slice (1,1,6,5); `glyph_origin` = top-left of that slice on screen.
+static func draw_digit(canvas: CanvasItem, n: int, glyph_origin: Vector2, lit: bool = false) -> void:
+	if not DIGITS.has(n):
+		return
+	var col := Color("#f7eb9b") if lit else Color("#e9f2e5")
+	var rows: Array = DIGITS[n]
+	for y in 5:
+		for x in 3:
+			if (int(rows[y]) >> (2 - x)) & 1:
+				canvas.draw_rect(Rect2(glyph_origin + Vector2(float(x + 1), float(y)) * 2.0, Vector2(2, 2)), col)
+
+## AD-282: number post under an idol; `at` = post foot point (pivot 4,11).
+static func target_post(canvas: CanvasItem, at: Vector2, number: int, lit: bool = false, digit: bool = true) -> void:
+	_export_data()
+	export_prop_tag(canvas, "ad_prp_target_post", "lit" if lit else "idle", at, 0)
+	if digit:
+		draw_digit(canvas, number, target_post_glyph_origin(at), lit)
+
+## Screen top-left of the target_post glyph_area slice for a post whose foot point is `at`.
+static func target_post_glyph_origin(at: Vector2) -> Vector2:
+	_export_data()
+	var gl: Dictionary = _manifest["ad_prp_target_post"]["slices"]["glyph_area"]
+	var pv: Array = _manifest["ad_prp_target_post"]["pivot"]
+	return at + (Vector2(float(gl["x"]), float(gl["y"])) - Vector2(float(pv[0]), float(pv[1]))) * 2.0
+
+## AD-282: practice mat (end_w, mid tiles, end_e) under idols whose foot x positions are `idol_x_positions`, plus a `ring`
+## decal under each. `origin` = top-left of the mat frame; idol feet y = origin.y + 12*2 (README: mat + 12). Returns the mat width.
+static func practice_mat(canvas: CanvasItem, origin: Vector2, idol_x_positions: Array) -> float:
+	_export_data()
+	var stem := "ad_prp_practice_mat"
+	var last: float = origin.x
+	for x in idol_x_positions:
+		last = maxf(last, float(x))
+	var tiles := maxi(2, int(ceil((last - origin.x + 11.0 * 2.0) / 96.0)))
+	for k in tiles:
+		var tag := "end_w" if k == 0 else ("end_e" if k == tiles - 1 else "mid")
+		export_tag_frame(canvas, stem, tag, 0, Rect2(origin + Vector2(float(k) * 96.0, 0.0), Vector2(96, 64)))
+	var feet_y := origin.y + 12.0 * 2.0
+	for x in idol_x_positions:
+		# ring decal centred on the idol feet (frame is 48x32; centre = (24,16))
+		export_tag_frame(canvas, stem, "ring", 0, Rect2(Vector2(float(x), feet_y) - Vector2(24, 16) * 2.0, Vector2(96, 64)))
+	return float(tiles) * 96.0
+
 
 static func _tile_floor_export(canvas: CanvasItem, view: Rect2, offset: Vector2, stage: int) -> void:
 	_export_data()
