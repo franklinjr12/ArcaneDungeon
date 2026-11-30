@@ -3,11 +3,17 @@ extends RefCounted
 const Art = preload("res://ui/pixel_art_renderer.gd")
 const CANVAS := "res://ui/sandbox_canvas.gd"
 const RUN := "res://ui/run_controller.gd"
+const LAYOUT := "res://world/data/workshop_layout.json"
+const RunnerScript = preload("res://magic/runtime/spell_runner.gd")
 
 func run(t) -> void:
 	test_ad_276_a_canvas_uses_actor_path(t)
 	test_ad_276_b_no_debug_overlays(t)
 	test_ad_276_c_title_and_pause_do_not_overlap(t)
+	test_ad_277_a_floor_and_walls_from_guild_workshop(t)
+	test_ad_277_b_props_have_art_and_data_layout(t)
+	test_ad_277_c_lighting_vignette_consistent(t)
+	test_ad_277_d_no_prop_overlaps(t)
 
 func _csv_value(key: String) -> String:
 	for line in FileAccess.get_file_as_string("res://i18n/strings_en.csv").split("\n"):
@@ -70,3 +76,120 @@ func test_ad_276_c_title_and_pause_do_not_overlap(t) -> void:
 		t.check(abs(title.get_center().x - view.x / 2.0) <= 2.0, "AD-276c title centred at %s" % view)
 		t.check(title.position.y <= 40.0, "AD-276c title at top at %s" % view)
 		t.check(pause.get_center().x > view.x * 0.6, "AD-276c pause in corner at %s" % view)
+
+
+## AD-277: real workshop environment (floor, walls, props from export art, data layout).
+func _layout() -> Dictionary:
+	var script = load(CANVAS)
+	if script != null and script.has_method("workshop_layout"):
+		var l = script.workshop_layout()
+		if l is Dictionary:
+			return l
+	return {}
+
+func _asset_ok(t, stem: String, label: String) -> void:
+	var m: Dictionary = Art.export_manifest()
+	t.check(m.has(stem), "AD-277 %s %s in export manifest" % [label, stem])
+	if m.has(stem):
+		t.check(FileAccess.file_exists(str(m[stem].get("png", ""))), "AD-277 %s %s png exists" % [label, stem])
+
+func test_ad_277_a_floor_and_walls_from_guild_workshop(t) -> void:
+	var l := _layout()
+	t.check(not l.is_empty(), "AD-277a workshop_layout loads")
+	var m: Dictionary = Art.export_manifest()
+	for key in ["floor_asset", "wall_asset"]:
+		var stem := str(l.get(key, ""))
+		t.check(stem != "" and m.has(stem), "AD-277a %s in export manifest" % key)
+		if m.has(stem):
+			var tags: Dictionary = m[stem].get("tags", {})
+			t.check(tags.has("floor") and tags.has("wall"), "AD-277a %s has floor and wall tags" % key)
+	t.equal(str(l.get("floor_asset", "")), "ad_til_guild_workshop", "AD-277a floor asset is guild workshop tile")
+	t.equal(str(l.get("wall_asset", "")), "ad_til_guild_workshop", "AD-277a wall asset is guild workshop tile")
+	var src := FileAccess.get_file_as_string(CANVAS)
+	t.check(src.contains("workshop_layout"), "AD-277a canvas source uses workshop_layout")
+
+func test_ad_277_b_props_have_art_and_data_layout(t) -> void:
+	var l := _layout()
+	t.check(not l.is_empty(), "AD-277b layout loads from data")
+	t.check(FileAccess.file_exists(LAYOUT), "AD-277b workshop_layout.json exists")
+	t.equal(str(l.get("merchant", {}).get("art", "")), "ad_prp_guild_stall", "AD-277b merchant art")
+	t.equal(str(l.get("exit", {}).get("art", "")), "ad_prp_workshop_exit", "AD-277b exit art")
+	var props: Array = l.get("props", [])
+	t.check(props.size() >= 3 and props.size() <= 6, "AD-277b 3 to 6 dressing props (got %d)" % props.size())
+	_asset_ok(t, str(l.get("merchant", {}).get("art", "")), "merchant")
+	_asset_ok(t, str(l.get("exit", {}).get("art", "")), "exit")
+	for p in props:
+		_asset_ok(t, str(p.get("art", "")), "prop")
+	var pa: Dictionary = l.get("practice_area", {})
+	var ok: bool = not pa.is_empty()
+	if ok:
+		var x := float(pa.get("x", -1)); var y := float(pa.get("y", -1))
+		var w := float(pa.get("w", 0)); var h := float(pa.get("h", 0))
+		ok = x >= 0.0 and y >= 0.0 and w > 0.0 and h > 0.0 and x + w <= 1.0 and y + h <= 1.0
+	t.check(ok, "AD-277b practice_area is a valid rect inside 0..1")
+	var src := FileAccess.get_file_as_string(CANVAS)
+	t.check(not src.contains("Art.portal("), "AD-277b canvas no longer draws the bare exit via Art.portal")
+
+func test_ad_277_c_lighting_vignette_consistent(t) -> void:
+	var l := _layout()
+	t.check(bool(l.get("vignette", false)), "AD-277c layout vignette flag is true")
+	var src := FileAccess.get_file_as_string(CANVAS)
+	var has_art: bool = FileAccess.get_file_as_string("res://ui/pixel_art_renderer.gd").contains("static func workshop_vignette(")
+	t.check(has_art or src.contains("draw_ruins_vignette"), "AD-277c vignette drawn via Art")
+	var v := src.find("draw_ruins_vignette")
+	if v < 0:
+		v = src.find("workshop_vignette")
+	var actor := src.find("Art.entity(self,\"mage\"")
+	var props := src.find("resolve_layout")
+	t.check(v >= 0 and actor >= 0 and v > actor, "AD-277c vignette drawn after the mage actor")
+	t.check(v >= 0 and props >= 0 and v > props, "AD-277c vignette drawn after props")
+
+func test_ad_277_d_no_prop_overlaps(t) -> void:
+	var script = load(CANVAS)
+	var ok: bool = script != null and script.has_method("resolve_layout") and script.has_method("workshop_layout")
+	t.check(ok, "AD-277d canvas has static workshop_layout and resolve_layout")
+	if not ok:
+		return
+	var layout: Dictionary = script.workshop_layout()
+	var runner = RunnerScript.new(7)
+	runner.fill_targets()
+	var spawn: Vector2 = runner.actor.position
+	var dummies: Array = []
+	for tg in runner.targets.all():
+		if tg.id != runner.actor.id:
+			dummies.append({"p": tg.position, "r": float(tg.radius)})
+	t.check(dummies.size() >= 3, "AD-277d runner has dummies")
+	for view in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		var items: Array = script.resolve_layout(layout, view)
+		var by_id := {}
+		for it in items:
+			by_id[str(it.get("id", ""))] = it
+		t.check(by_id.has("merchant") and by_id.has("exit"), "AD-277d merchant and exit resolved at %s" % view)
+		if not (by_id.has("merchant") and by_id.has("exit")):
+			continue
+		var pa: Dictionary = layout.get("practice_area", {})
+		var practice := Rect2(float(pa.get("x", 0)) * view.x, float(pa.get("y", 0)) * view.y, float(pa.get("w", 0)) * view.x, float(pa.get("h", 0)) * view.y)
+		var exit_rect: Rect2 = by_id["exit"]["rect"]
+		var safe := Rect2(Vector2(16, 16), view - Vector2(32, 32))
+		var checked: Array = []
+		for it in items:
+			var id := str(it.get("id", ""))
+			var r: Rect2 = it["rect"]
+			t.check(safe.encloses(r), "AD-277d %s inside view margin at %s" % [id, view])
+			t.check(FileAccess.file_exists(str(Art.export_manifest().get(str(it.get("art", "")), {}).get("png", ""))), "AD-277d %s has art at %s" % [id, view])
+			if id == "exit":
+				t.check(not r.intersects(practice), "AD-277d exit clear of practice area at %s" % view)
+				t.check(not _rect_hits_disc(r, spawn, 32.0), "AD-277d exit clear of spawn at %s" % view)
+				continue
+			t.check(not _rect_hits_disc(r, spawn, 32.0), "AD-277d %s clear of spawn at %s" % [id, view])
+			for d in dummies:
+				t.check(not _rect_hits_disc(r, d["p"], d["r"] + 16.0), "AD-277d %s clear of dummy at %s" % [id, view])
+			t.check(not r.intersects(exit_rect), "AD-277d %s clear of exit at %s" % [id, view])
+			t.check(not r.intersects(practice), "AD-277d %s clear of practice area at %s" % [id, view])
+			for o in checked:
+				t.check(not r.intersects(o["rect"]), "AD-277d %s does not overlap %s at %s" % [id, o["id"], view])
+			checked.append({"id": id, "rect": r})
+
+func _rect_hits_disc(r: Rect2, c: Vector2, radius: float) -> bool:
+	var nearest := Vector2(clampf(c.x, r.position.x, r.end.x), clampf(c.y, r.position.y, r.end.y))
+	return nearest.distance_to(c) <= radius
