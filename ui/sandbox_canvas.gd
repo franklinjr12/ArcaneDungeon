@@ -166,6 +166,8 @@ func _draw() -> void:
 			# Reaction visuals carry no radius; fall back to a small impact.
 			var d := clampf(float(v.get("radius",20.0))*2,32,105)
 			Art.effect(self,"impact",v["position"],tick,Vector2(d,d),fade)
+	if bool(layout.get("vignette",false)):
+		Art.draw_ruins_vignette(self,size,0)
 
 func _label(at: Vector2, content: String, color: Color, font_size: int) -> void:
 	draw_string(ThemeDB.fallback_font,at,content,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,color)

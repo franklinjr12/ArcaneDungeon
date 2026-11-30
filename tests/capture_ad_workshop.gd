@@ -1,10 +1,10 @@
 extends SceneTree
-## AD-276 workshop capture (developer capture, not a test: needs a display). Run ALONE:
-##   xvfb-run -a /usr/local/bin/godot --path . --script res://tests/capture_ad_workshop.gd -- /tmp/ad276_caps
-## Writes ad276_<w>x<h>_<idle|walk|cast>.png per size (1280x720, 1920x1080) into the given directory
-## (default user://ad276). Keep captures outside the repo; the Drive upload is manual.
+## AD-277 workshop capture (developer capture, not a test: needs a display). run ALONE with
+##   xvfb-run -a /usr/local/bin/godot --path . --script res://tests/capture_ad_workshop.gd -- <dir outside the repo>
+## Writes ad277_<w>x<h>_workshop.png per size (1280x720, 1920x1080) into the given directory
+## (default user://ad277). Never commit captures; the Drive upload is manual.
 const SETTLE_FRAMES := 4
-var out_dir := "user://ad276"
+var out_dir := "user://ad277"
 var control
 var flow
 var failed := false
@@ -69,16 +69,7 @@ func _run() -> void:
 	for size in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
 		root.size = size
 		await process_frame
-		var tag := "ad276_%dx%d" % [size.x, size.y]
-		var actor = flow.range_sim.actor
-		var home: Vector2 = actor.position
-		control.test_canvas.hover = home + Vector2(120, 40)
-		await _shoot(tag + "_idle")
-		actor.position = home + Vector2(14, 0)
-		control.test_canvas.queue_redraw()
-		await process_frame
-		actor.position = home + Vector2(28, 0)
-		await _shoot(tag + "_walk")
-		control._test_cast_slot(0, control.test_canvas.hover)
-		await _shoot(tag + "_cast")
+		var tag := "ad277_%dx%d" % [size.x, size.y]
+		control.test_canvas.hover = flow.range_sim.actor.position + Vector2(120, 40)
+		await _shoot(tag + "_workshop")
 	quit(1 if failed else 0)
