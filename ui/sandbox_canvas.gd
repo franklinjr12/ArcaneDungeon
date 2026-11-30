@@ -14,6 +14,8 @@ var shrine_objects: Array = []
 var shrine_room_key := ""
 var shrine_prompt := ""
 var shrine_prompt_at := Vector2.INF
+## AD-282: bound interact key text shown on the interact plate above the Sigil Desk plate.
+var interact_key := "F"
 ## AD-276: debug labels are off by default and never drawn in release builds.
 var show_debug := false
 var _last_actor_at := Vector2.INF
@@ -28,7 +30,9 @@ static func workshop_layout() -> Dictionary:
 			_workshop_layout = parsed
 	return _workshop_layout
 
-## Resolves the merchant, exit and dressing props to [{id, art, at, rect}] in view pixels.
+## Resolves the merchant, exit, Sigil Desk, practice mat, factor and dressing props to
+## [{id, art, at, rect, decor, layer, glow}] in view pixels (the desk also carries its interact `zone`).
+## Decor items never block: they are drawn only (no collision), so tests only require them inside the view.
 static func resolve_layout(layout: Dictionary, view: Vector2) -> Array:
 	var out: Array = []
 	var entries: Array = []
@@ -39,13 +43,50 @@ static func resolve_layout(layout: Dictionary, view: Vector2) -> Array:
 	if not ex.is_empty():
 		# Matches ui/run_controller.gd desk_door_position().
 		entries.append({"id": "exit", "art": str(ex.get("art", "")), "at": Vector2(view.x - 44.0, view.y * 0.5)})
+	for key in ["sigil_desk", "practice_mat", "factor"]:
+		var d: Dictionary = layout.get(key, {})
+		if not d.is_empty():
+			entries.append(_layout_entry(key, d, view))
 	for p in layout.get("props", []):
-		entries.append({"id": str(p.get("id", "")), "art": str(p.get("art", "")), "at": Vector2(float(p.get("x", 0)) * view.x, float(p.get("y", 0)) * view.y)})
+		entries.append(_layout_entry(str(p.get("id", "")), p, view))
 	for e in entries:
-		if Art.export_manifest().has(e["art"]):
+		if not Art.export_manifest().has(e["art"]):
+			continue
+		for k in ["decor", "glow"]:
+			if not e.has(k):
+				e[k] = false
+		if not e.has("layer"):
+			e["layer"] = ""
+		if e["id"] == "practice_mat":
+			e["rect"] = Rect2(e["at"], Vector2(float(e.get("tiles", 4)) * 96.0, 64.0))
+		else:
 			e["rect"] = Art.export_prop_rect(e["art"], e["at"])
-			out.append(e)
+		if e["id"] == "sigil_desk":
+			e["zone"] = desk_zone(e["at"])
+		out.append(e)
 	return out
+
+static func _layout_entry(id: String, d: Dictionary, view: Vector2) -> Dictionary:
+	var y: float = float(d["py"]) if d.has("py") else float(d.get("y", 0)) * view.y
+	return {"id": id, "art": str(d.get("art", "")), "at": Vector2(float(d.get("x", 0)) * view.x, y),
+		"decor": bool(d.get("decor", false)), "layer": str(d.get("layer", "")), "glow": bool(d.get("glow", false)),
+		"tiles": int(d.get("tiles", 4))}
+
+## The Sigil Desk interact_zone slice (pivot-relative, 2x) at foot point `at`.
+static func desk_zone(at: Vector2) -> Rect2:
+	var e: Dictionary = Art.export_manifest().get("ad_prp_sigil_desk", {})
+	var z: Dictionary = e.get("slices", {}).get("interact_zone", {})
+	if z.is_empty():
+		return Rect2()
+	var pv := Vector2(float(e["pivot"][0]), float(e["pivot"][1]))
+	return Rect2(at + (Vector2(float(z["x"]), float(z["y"])) - pv) * 2.0, Vector2(float(z["w"]), float(z["h"])) * 2.0)
+
+## AD-282: true while `actor` stands inside the Sigil Desk interact zone (desk plate + 'interact' tag).
+static func desk_in_range(actor: Vector2, view: Vector2) -> bool:
+	for it in resolve_layout(workshop_layout(), view):
+		if str(it["id"]) == "sigil_desk":
+			return (it.get("zone", Rect2()) as Rect2).has_point(actor)
+	return false
 
 ## AD-276: mage animation for the workshop, mirrors combat's idle/walk/cast selection.
 static func mage_anim(aim: Vector2, actor_pos: Vector2, tick: int, moving: bool, casting: bool) -> Dictionary:
@@ -57,15 +98,15 @@ static func mage_anim(aim: Vector2, actor_pos: Vector2, tick: int, moving: bool,
 		return {"tag":tag,"elapsed":tick%maxi(1,Art.actor_tag_ticks("mage",tag)),"face_left":face}
 	return {"tag":("walk_" if moving else "idle_")+dir,"elapsed":tick,"loop":true,"face_left":face}
 
-static func tr_mage_label() -> String:
+static func mage_caption() -> String:
 	return TranslationServer.translate("combat." + "mage_label")
 
 static func debug_label_strings(release: bool, runner_target_ids: Array) -> Array:
 	if release:
 		return []
-	var out: Array = [tr_mage_label()]
+	var out: Array = [mage_caption()]
 	for id in runner_target_ids:
-		out.append("#"+str(id))
+		out.append("#%d" % int(id))
 	return out
 
 func _ready() -> void:
@@ -84,18 +125,36 @@ func _draw() -> void:
 	var layout := workshop_layout()
 	Art.workshop_floor(self,size,str(layout.get("floor_asset","")))
 	Art.workshop_wall(self,size,str(layout.get("wall_asset","")))
-	var pa: Dictionary = layout.get("practice_area",{})
-	if not pa.is_empty():
-		Art.workshop_rug(self,Rect2(float(pa["x"])*size.x,float(pa["y"])*size.y,float(pa["w"])*size.x,float(pa["h"])*size.y),str(layout.get("floor_asset","")))
-	if runner == null or not runner.initialized:
-		return
-	var tick: int = runner.clock.tick
-	for it in resolve_layout(layout,size):
-		if str(it["id"]) != "exit":
+	Art.workshop_border(self,size,str(layout.get("border_asset","ad_til_workshop_border")))
+	var ready: bool = runner != null and runner.initialized
+	var tick: int = runner.clock.tick if ready else 0
+	var items := resolve_layout(layout,size)
+	var desk_at := Vector2.INF
+	var at_desk: bool = ready and desk_in_range(runner.actor.position,size)
+	# Floor decals first (rugs, practice mat, rune circle), then upright props by foot y.
+	for it in items:
+		if str(it["layer"]) == "floor" and str(it["id"]) != "practice_mat":
 			Art.export_prop(self,str(it["art"]),it["at"],tick)
+		if str(it["id"]) == "sigil_desk":
+			desk_at = it["at"]
+	if desk_at != Vector2.INF and bool(layout.get("sigil_desk",{}).get("rune_circle",false)):
+		_rune_circle(desk_at+Vector2(0,8))
+	var upright: Array = []
+	for it in items:
+		if str(it["layer"]) != "floor" and str(it["id"]) not in ["exit","sigil_desk"]:
+			upright.append(it)
+	upright.append({"id":"sigil_desk","art":"ad_prp_sigil_desk","at":desk_at,"glow":true,"layer":""})
+	upright.sort_custom(func(l,r): return l["at"].y < r["at"].y)
+	for it in upright:
+		if str(it["id"]) == "sigil_desk":
+			if desk_at != Vector2.INF:
+				Art.export_prop_tag(self,"ad_prp_sigil_desk","interact" if at_desk else "idle",desk_at,tick,true)
+		else:
+			Art.export_prop_tag(self,str(it["art"]),"",it["at"],tick,bool(it["glow"]))
 	if door_at != Vector2.INF:
 		Art.export_prop(self,str(layout.get("exit",{}).get("art","")),door_at,tick)
-		_label(door_at+Vector2(-30,-39),tr("hud.exit_door") if door_open else tr("hud.exit_locked"),Color.WHITE,14)
+	if not ready:
+		return
 	if shrine_room_key != "" and not shrine_objects.is_empty():
 		var centre := Vector2.ZERO
 		for obj in shrine_objects:
@@ -111,37 +170,31 @@ func _draw() -> void:
 				age = tick-(int(v["until"])-Art.SHRINE_HIT_TICKS)
 		Art.shrine_object(self,str(obj["art_key"]),obj["position"],tick,state,age)
 	if shrine_prompt != "" and shrine_prompt_at != Vector2.INF:
-		var width := ThemeDB.fallback_font.get_string_size(shrine_prompt,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
-		var at := shrine_prompt_at+Vector2(-width*0.5,-58)
-		draw_rect(Rect2(at+Vector2(-6,-14),Vector2(width+12,19)),Color("#0d1823",0.85))
-		_label(at,shrine_prompt,Color("#fbe1a9"),13)
+		Art.name_plate(self,shrine_prompt_at+Vector2(0,-52),shrine_prompt,"active",size.x)
 	var moving: bool = _last_actor_at != Vector2.INF and runner.actor.position.distance_to(_last_actor_at) > 0.5
 	_last_actor_at = runner.actor.position
 	var casting: bool = (runner.active.size()>0 or runner.is_channelling()) and tick%14<5
 	var anim := mage_anim(hover,runner.actor.position,tick,moving,casting)
 	Art.entity(self,"mage",runner.actor.position,tick,Vector2.ZERO,casting,false,false,Color.WHITE,anim)
-	var debug_on: bool = show_debug and not OS.has_feature("release")
-	var target_ids: Array = []
+	var dummies: Array = []
 	for t in runner.targets.all():
 		if t.id != runner.actor.id:
-			target_ids.append(t.id)
-	var debug_texts: Array = debug_label_strings(not debug_on,target_ids)
-	if debug_on and not debug_texts.is_empty():
-		_label(runner.actor.position+Vector2(-19,-46),str(debug_texts[0]),Color("#fbe1a9"),11)
-	var debug_i := 1
-	for t in runner.targets.all():
-		if t.id == runner.actor.id:
-			continue
+			dummies.append(t)
+	dummies.sort_custom(func(l,r): return l.id < r.id)
+	_practice_mats(dummies,layout)
+	for i in dummies.size():
+		var t = dummies[i]
 		Art.entity(self,"dummy",t.position,tick,t.motion, false,false,not t.alive())
 		if t.id == selected_id:
 			draw_arc(t.position,t.radius+10,0,TAU,36,Color("#fbd287"),2)
-		if t.alive() and not t.motion.is_zero_approx():
-			draw_line(t.position,t.position+t.motion.normalized()*21,Color("#f9c579"),2)
-		if debug_on and debug_i < debug_texts.size():
-			_label(t.position+Vector2(-15,-41),str(debug_texts[debug_i]),Color("#ffecbb"),12)
-		debug_i += 1
-		draw_rect(Rect2(t.position+Vector2(-23,t.radius+7),Vector2(46,6)),Color("#13232a"))
-		draw_rect(Rect2(t.position+Vector2(-22,t.radius+8),Vector2(44*maxf(0,t.health.current/t.health.maximum),4)),Color("#bf5448"))
+		var lit: bool = t.id == selected_id
+		for v in runner.visuals:
+			if v["kind"] == "hit" and int(v["until"]) > tick and v["position"].distance_to(t.position) <= t.radius+16.0:
+				lit = true
+		var post_at: Vector2 = t.position+Vector2(0,POST_FOOT_DY)
+		Art.target_post(self,post_at,i+1,lit,false)
+		Art.draw_digit(self,mini(i+1,7),Art.target_post_glyph_origin(post_at),lit)
+		Art.hp_bar(self,t.position+Vector2(0,-HP_BAR_DY),maxf(0.0,t.health.current/t.health.maximum))
 		Art.status_icons(self,t,tick,t.position+Vector2(-15,t.radius+21))
 	Art.draw_form_visuals(self,runner.visuals)
 	for entry in runner.active:
@@ -166,8 +219,61 @@ func _draw() -> void:
 			# Reaction visuals carry no radius; fall back to a small impact.
 			var d := clampf(float(v.get("radius",20.0))*2,32,105)
 			Art.effect(self,"impact",v["position"],tick,Vector2(d,d),fade)
+	_name_plates(layout,items,at_desk)
 	if bool(layout.get("vignette",false)):
 		Art.draw_ruins_vignette(self,size,0)
 
-func _label(at: Vector2, content: String, color: Color, font_size: int) -> void:
-	draw_string(ThemeDB.fallback_font,at,content,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,color)
+## Dummy feet are ~10 px below the target position; the number post stands 12 art px below the feet.
+const FEET_DY := 10.0
+const POST_FOOT_DY := FEET_DY+24.0
+const HP_BAR_DY := 56.0
+
+## AD-282: rune circle (shipped ad_til_guild_workshop rune_circle 2x2 group) centred at `centre`.
+func _rune_circle(centre: Vector2) -> void:
+	var stem: String = str(workshop_layout().get("floor_asset",""))
+	for i in 4:
+		Art.export_tag_frame(self,stem,"rune_circle",i,Rect2(centre+Vector2(float(i%2)*32.0-32.0,float(i/2)*32.0-32.0),Vector2(32,32)))
+
+## AD-282: one mat per row of stationary dummies, ring decal under each idol's feet.
+func _practice_mats(dummies: Array, layout: Dictionary) -> void:
+	var mat: Dictionary = layout.get("practice_mat",{})
+	if mat.is_empty() or not Art.export_manifest().has(str(mat.get("art",""))):
+		return
+	var rows := {}
+	for t in dummies:
+		if t.motion.is_zero_approx():
+			var key := int(round(t.position.y))
+			if not rows.has(key):
+				rows[key] = []
+			rows[key].append(t.position.x)
+	for key in rows:
+		var xs: Array = rows[key]
+		xs.sort()
+		Art.practice_mat(self,Vector2(float(xs[0])-26.0,float(key)+FEET_DY-24.0),xs)
+
+## AD-282: in-world name plates from the layout (Sigil Desk, Exit, factor) instead of floating labels.
+func _name_plates(layout: Dictionary, items: Array, at_desk: bool) -> void:
+	var by_id := {}
+	for it in items:
+		by_id[str(it["id"])] = it
+	for np in layout.get("name_plates",[]):
+		var id := str(np.get("for",""))
+		var at := Vector2.INF
+		var top := 60.0
+		if id == "exit":
+			if door_at == Vector2.INF:
+				continue
+			at = door_at
+		elif by_id.has(id):
+			at = by_id[id]["at"]
+			if id == "factor":
+				top = 46.0
+		if at == Vector2.INF:
+			continue
+		var key := str(np.get("text_key",""))
+		if id == "exit" and not door_open and np.has("text_key_locked"):
+			key = str(np["text_key_locked"])
+		var frame := "active" if id == "sigil_desk" and at_desk else "hanging"
+		var rect := Art.name_plate(self,at+Vector2(0,-top),tr(key),frame,size.x)
+		if frame == "active":
+			Art.interact_key_plate(self,Vector2(rect.get_center().x,rect.position.y-2.0),interact_key)

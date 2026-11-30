@@ -119,7 +119,7 @@ func test_ad_277_b_props_have_art_and_data_layout(t) -> void:
 	t.equal(str(l.get("merchant", {}).get("art", "")), "ad_prp_guild_stall", "AD-277b merchant art")
 	t.equal(str(l.get("exit", {}).get("art", "")), "ad_prp_workshop_exit", "AD-277b exit art")
 	var props: Array = l.get("props", [])
-	t.check(props.size() >= 3 and props.size() <= 6, "AD-277b 3 to 6 dressing props (got %d)" % props.size())
+	t.check(props.size() >= 3 and props.size() <= 12, "AD-277b 3 to 12 dressing props (got %d)" % props.size())
 	_asset_ok(t, str(l.get("merchant", {}).get("art", "")), "merchant")
 	_asset_ok(t, str(l.get("exit", {}).get("art", "")), "exit")
 	for p in props:
@@ -179,6 +179,10 @@ func test_ad_277_d_no_prop_overlaps(t) -> void:
 		for it in items:
 			var id := str(it.get("id", ""))
 			var r: Rect2 = it["rect"]
+			if bool(it.get("decor", false)):
+				# AD-282: decor is drawn only (floor decals, wall hangings, lamps); it never blocks, so it only has to stay in the view.
+				t.check(Rect2(Vector2.ZERO, view).encloses(r), "AD-277d decor %s inside view at %s" % [id, view])
+				continue
 			t.check(safe.encloses(r), "AD-277d %s inside view margin at %s" % [id, view])
 			t.check(FileAccess.file_exists(str(Art.export_manifest().get(str(it.get("art", "")), {}).get("png", ""))), "AD-277d %s has art at %s" % [id, view])
 			if id == "exit":

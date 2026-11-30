@@ -7943,6 +7943,53 @@
     }
    }
   },
+  "ad_ui_interact_plate": {
+   "canvas": [
+    16,
+    12
+   ],
+   "category": "ui",
+   "id": "AD-262-ad_ui_interact_plate",
+   "json": "res://art/export/ui/ad_ui_interact_plate.json",
+   "pivot": [
+    8,
+    11
+   ],
+   "png": "res://art/export/ui/ad_ui_interact_plate.png",
+   "row": "AD-262",
+   "slices": {
+    "glyph_area": {
+     "h": 6,
+     "w": 8,
+     "x": 4,
+     "y": 3
+    },
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 8,
+     "y": 11
+    }
+   },
+   "tags": {
+    "idle": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      1000
+     ],
+     "to": 0
+    },
+    "pulse": {
+     "frames": 1,
+     "from": 1,
+     "ms": [
+      120
+     ],
+     "to": 1
+    }
+   }
+  },
   "ad_ui_invalid_marker": {
    "canvas": [
     16,

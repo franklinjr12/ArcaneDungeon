@@ -1019,6 +1019,7 @@ func _redraw_panel() -> void:
 	test_canvas.visible = flow.mode == "workshop"
 	test_canvas.runner = flow.range_sim
 	test_canvas.door_at = desk_door_position() if flow.prelude else Vector2.INF
+	test_canvas.interact_key = InputActions.action_text("interact")
 	test_canvas.door_open = flow.prelude and (not flow.prelude_required() or flow.prelude_ready())
 	loadout_view_button.visible = flow.state == "cleared"
 	if flow.state != "cleared":
