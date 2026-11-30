@@ -14,6 +14,27 @@ var shrine_objects: Array = []
 var shrine_room_key := ""
 var shrine_prompt := ""
 var shrine_prompt_at := Vector2.INF
+## AD-276: debug labels are off by default and never drawn in release builds.
+var show_debug := false
+var _last_actor_at := Vector2.INF
+
+## AD-276: mage animation for the workshop, mirrors combat's idle/walk/cast selection.
+static func mage_anim(aim: Vector2, actor_pos: Vector2, tick: int, moving: bool, casting: bool) -> Dictionary:
+	var facing := Art.mage_facing(aim-actor_pos)
+	var dir: String = facing["dir"]
+	var face: bool = facing["face_left"]
+	if casting:
+		var tag := "cast_"+dir
+		return {"tag":tag,"elapsed":tick%maxi(1,Art.actor_tag_ticks("mage",tag)),"face_left":face}
+	return {"tag":("walk_" if moving else "idle_")+dir,"elapsed":tick,"loop":true,"face_left":face}
+
+static func debug_label_strings(release: bool, runner_target_ids: Array) -> Array:
+	if release:
+		return []
+	var out: Array = ["MAGE"]
+	for id in runner_target_ids:
+		out.append("#"+str(id))
+	return out
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -29,7 +50,6 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	Art.tile_floor(self,Rect2(Vector2.ZERO,size),Vector2.ZERO,0)
-	draw_rect(Rect2(Vector2.ZERO,size),Color("#c39950"),false,2)
 	if runner == null or not runner.initialized:
 		return
 	var tick: int = runner.clock.tick
@@ -55,9 +75,20 @@ func _draw() -> void:
 		var at := shrine_prompt_at+Vector2(-width*0.5,-58)
 		draw_rect(Rect2(at+Vector2(-6,-14),Vector2(width+12,19)),Color("#0d1823",0.85))
 		_label(at,shrine_prompt,Color("#fbe1a9"),13)
-	draw_line(runner.actor.position,hover,Color("#6fe1fa",0.18),1)
-	Art.entity(self,"mage",runner.actor.position,tick,Vector2.ZERO,(runner.active.size()>0 or runner.is_channelling()) and tick%14<5)
-	_label(runner.actor.position+Vector2(-19,-46),tr("combat.mage_label"),Color("#fbe1a9"),11)
+	var moving: bool = _last_actor_at != Vector2.INF and runner.actor.position.distance_to(_last_actor_at) > 0.5
+	_last_actor_at = runner.actor.position
+	var casting: bool = (runner.active.size()>0 or runner.is_channelling()) and tick%14<5
+	var anim := mage_anim(hover,runner.actor.position,tick,moving,casting)
+	Art.entity(self,"mage",runner.actor.position,tick,Vector2.ZERO,casting,false,false,Color.WHITE,anim)
+	var debug_on: bool = show_debug and not OS.has_feature("release")
+	var target_ids: Array = []
+	for t in runner.targets.all():
+		if t.id != runner.actor.id:
+			target_ids.append(t.id)
+	var debug_texts: Array = debug_label_strings(not debug_on,target_ids)
+	if debug_on and not debug_texts.is_empty():
+		_label(runner.actor.position+Vector2(-19,-46),str(debug_texts[0]),Color("#fbe1a9"),11)
+	var debug_i := 1
 	for t in runner.targets.all():
 		if t.id == runner.actor.id:
 			continue
@@ -66,7 +97,9 @@ func _draw() -> void:
 			draw_arc(t.position,t.radius+10,0,TAU,36,Color("#fbd287"),2)
 		if t.alive() and not t.motion.is_zero_approx():
 			draw_line(t.position,t.position+t.motion.normalized()*21,Color("#f9c579"),2)
-		_label(t.position+Vector2(-15,-41),"#"+str(t.id),Color("#ffecbb"),12)
+		if debug_on and debug_i < debug_texts.size():
+			_label(t.position+Vector2(-15,-41),str(debug_texts[debug_i]),Color("#ffecbb"),12)
+		debug_i += 1
 		draw_rect(Rect2(t.position+Vector2(-23,t.radius+7),Vector2(46,6)),Color("#13232a"))
 		draw_rect(Rect2(t.position+Vector2(-22,t.radius+8),Vector2(44*maxf(0,t.health.current/t.health.maximum),4)),Color("#bf5448"))
 		Art.status_icons(self,t,tick,t.position+Vector2(-15,t.radius+21))
