@@ -1,0 +1,30 @@
+{ "frames": [
+   {
+    "filename": "ad_ui_results_stage_9slice_static_00",
+    "frame": { "x": 0, "y": 0, "w": 40, "h": 46 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 40, "h": 46 },
+    "sourceSize": { "w": 40, "h": 46 },
+    "duration": 100
+   }
+ ],
+ "meta": {
+  "app": "http://www.aseprite.org/",
+  "version": "1.3.18.6-dev",
+  "image": "ad_ui_results_stage_9slice.png",
+  "format": "I8",
+  "size": { "w": 40, "h": 46 },
+  "scale": "1",
+  "frameTags": [
+   { "name": "static", "from": 0, "to": 0, "direction": "forward", "color": "#000000ff" }
+  ],
+  "layers": [
+   { "name": "art", "opacity": 255, "blendMode": "normal" }
+  ],
+  "slices": [
+   { "name": "pivot", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 0, "w": 1, "h": 1 } }] },
+   { "name": "stage_9slice", "keys": [{ "frame": 0, "bounds": {"x": 0, "y": 0, "w": 40, "h": 46 }, "center": {"x": 4, "y": 10, "w": 32, "h": 32 } }] }
+  ]
+ }
+}
