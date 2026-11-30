@@ -70,6 +70,40 @@ func _run() -> void:
 		root.size = size
 		await process_frame
 		var tag := "ad277_%dx%d" % [size.x, size.y]
-		control.test_canvas.hover = flow.range_sim.actor.position + Vector2(120, 40)
+		control.test_canvas.hover = control.test_canvas.runner.actor.position + Vector2(120, 40)
 		await _shoot(tag + "_workshop")
+		await _shoot_ad282(size)
 	quit(1 if failed else 0)
+
+## AD-282: overview (mage at spawn), desk (inside the Sigil Desk interact zone), practice (left end of the mat).
+func _shoot_ad282(size: Vector2i) -> void:
+	var tag := "ad282_%dx%d" % [size.x, size.y]
+	var view: Vector2 = control.test_canvas.size
+	var canvas_script = load("res://ui/sandbox_canvas.gd")
+	var items: Array = canvas_script.resolve_layout(canvas_script.workshop_layout(), view)
+	var spawn: Vector2 = control.test_canvas.runner.actor.position
+	control.test_canvas.hover = spawn + Vector2(120, 40)
+	await _shoot(tag + "_overview")
+	for it in items:
+		if str(it["id"]) == "sigil_desk":
+			var z: Rect2 = it["zone"]
+			control.test_canvas.runner.actor.position = z.get_center()
+			if not canvas_script.desk_in_range(control.test_canvas.runner.actor.position, view):
+				print("CAPTURE WARN: desk zone centre not in range")
+				failed = true
+		elif str(it["id"]) == "practice_mat":
+			var r: Rect2 = it["rect"]
+			control.test_canvas.runner.actor.position = Vector2(r.position.x - 24.0, r.get_center().y)
+	# desk first, then practice (the loop above leaves the practice position; redo desk shot order)
+	for it in items:
+		if str(it["id"]) == "sigil_desk":
+			control.test_canvas.runner.actor.position = (it["zone"] as Rect2).get_center()
+	control.test_canvas.hover = control.test_canvas.runner.actor.position + Vector2(0, 120)
+	await _shoot(tag + "_desk")
+	for it in items:
+		if str(it["id"]) == "practice_mat":
+			var r2: Rect2 = it["rect"]
+			control.test_canvas.runner.actor.position = Vector2(r2.position.x - 24.0, r2.get_center().y)
+	control.test_canvas.hover = control.test_canvas.runner.actor.position + Vector2(160, 0)
+	await _shoot(tag + "_practice")
+	control.test_canvas.runner.actor.position = spawn
