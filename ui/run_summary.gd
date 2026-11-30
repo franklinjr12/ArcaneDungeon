@@ -182,14 +182,23 @@ static func _button(node_name: String, text: String, action: String, s: int, on_
 		director.bind_button(b, "ui.cancel" if action == "ui_cancel" else "ui.confirm")
 	if on_press.is_valid():
 		b.pressed.connect(on_press)
+	# Keep text and glyph clear of the 9-slice end caps (focus/hover styles).
+	var th := PixelTheme.make()
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var src = th.get_stylebox(st, b.get_class())
+		if src != null:
+			var sb: StyleBox = src.duplicate()
+			sb.content_margin_left = 10 * s
+			sb.content_margin_right = 10 * s
+			b.add_theme_stylebox_override(st, sb)
 	var g := _label("Glyph", glyph_text(action), 7 * s, SkinA.label_color("hover"), HORIZONTAL_ALIGNMENT_RIGHT)
 	g.anchor_left = 1.0
 	g.anchor_right = 1.0
 	g.anchor_top = 0.0
 	g.anchor_bottom = 1.0
 	g.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	g.offset_left = -8 * s
-	g.offset_right = -8 * s
+	g.offset_left = -12 * s
+	g.offset_right = -12 * s
 	b.add_child(g)
 	return b
 
