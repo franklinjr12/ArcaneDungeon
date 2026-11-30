@@ -449,7 +449,7 @@ func _run() -> void:
 	control._test_click(run.range_sim.actor.position+Vector2(200,0),MOUSE_BUTTON_LEFT)
 	expect(run.range_sim.active.size()>0,"workshop test click spawns compiled spell")
 	control._redraw_panel()
-	expect(control.info.text.contains("Triggers"),"testing HUD contains trigger/reaction/status feedback")
+	expect(control.info.text.contains("Chain procs"),"testing HUD contains trigger/reaction/status feedback")
 	var mage0: Vector2 = run.range_sim.actor.position
 	control._move_test_mage(Vector2.RIGHT)
 	expect(run.range_sim.actor.position.x > mage0.x,"workshop WASD moves the visible test-range mage")

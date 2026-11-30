@@ -111,9 +111,9 @@ run.btn.close_shop,Close shop
 run.loadout.slot1,Slot 1: Basic Bolt [LOCKED]
 run.loadout.empty,(empty)
 run.loadout.slot_edit,Slot %d: %s — Edit
-run.test.line1,TEST hits %d / active %d / mana %.0f
-run.test.line2,Statuses %s | Reactions %d
-run.test.line3,Triggers %d | Budget warnings %d
+run.test.line1,Training hits %d | active spells %d | mana %.0f
+run.test.line2,Effects on dummies: %s | Combos %d
+run.test.line3,Chain procs %d | Overloads %d
 run.tip,TIP: %s
 run.goal.workshop,Safe Workshop
 run.goal.warden,Defeat the Warden
