@@ -94,14 +94,22 @@ const BTN_FRAME := Vector2(36, 28)
 const BTN_STATES := ["normal", "hover", "focus", "pressed"] # sheet order: normal, hover, focused, pressed
 ## Art is resolved by key (value = icon name in ad_ico_results_atlas_16 without the "ad_ico_" prefix).
 ## The set has no lightbulb: the tip plate carries its own rune seal, `tip` resolves the unlock padlock.
+## AD-285: the damage row has no results-atlas key; it shows the dominant element's icon (element_icon_texture).
 const ICON_KEYS := {
 	"rooms_cleared": "res_depth", "time": "res_time", "coins": "res_coins", "best_hit": "res_damage", "combos": "res_combo",
-	"damage": "res_damage", "tip": "res_unlock", "cause": "res_death", "kills": "res_enemies", "spells": "res_spells",
+	"tip": "res_unlock", "cause": "res_death", "kills": "res_enemies", "spells": "res_spells",
 }
+## AD-285: element icons from the shared HUD atlas (16x16 cells, ad_ico_<element>); fallback when no damage is recorded.
+const ELEMENT_ICON_ATLAS_PATH := "res://art/export/ico/ad_ico_atlas_demo.png"
+const ELEMENT_ICON_INDEX_PATH := "res://art/export/ico/ad_ico_atlas_demo_index.json"
+const DAMAGE_ICON_FALLBACK := "fire"
+## AD-285: dark brown ink for the tip text on the tan tip plate (>= 6:1 on the plate's interior; the cream label colour was 2.3:1).
+const TIP_INK := Color("#2a1c0c")
 const ELEMENT_COLORS := {"fire": Color("#e8742a"), "water": Color("#3f8fd8"), "lightning": Color("#f2d544"),
 	"cold": Color("#8fd8e8"), "force": Color("#b07ad8")}
 const DIM_COLOR := Color(0, 0, 0, 0.6)
 static var _icon_index: Dictionary = {}
+static var _element_index: Dictionary = {}
 
 static func _icons() -> Dictionary:
 	if _icon_index.is_empty():
@@ -121,6 +129,38 @@ static func icon_texture(key: String) -> Texture2D:
 		var r: Dictionary = icons[name]
 		t.region = Rect2(r["x"], r["y"], r["w"], r["h"])
 	return t
+
+static func _element_icons() -> Dictionary:
+	if _element_index.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ELEMENT_ICON_INDEX_PATH))
+		_element_index = parsed.get("icons", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
+	return _element_index
+
+## AD-285: 16x16 icon of one element (ad_ico_fire / water / lightning / cold / force); fire when the element has no icon.
+static func element_icon_texture(element: String) -> Texture2D:
+	var icons := _element_icons()
+	var name := "ad_ico_" + element
+	if not icons.has(name):
+		name = "ad_ico_" + DAMAGE_ICON_FALLBACK
+	var t := AtlasTexture.new()
+	t.atlas = load(ELEMENT_ICON_ATLAS_PATH)
+	if icons.has(name):
+		var r: Dictionary = icons[name]
+		t.region = Rect2(r["x"], r["y"], r["w"], r["h"])
+	return t
+
+## AD-285: the element that dealt the most damage (ties: alphabetical); fire when nothing was dealt.
+static func damage_icon_element(by_element: Dictionary) -> String:
+	var best := ""
+	var best_value := 0.0
+	var names := by_element.keys()
+	names.sort()
+	for el in names:
+		var v := float(by_element[el])
+		if v > best_value:
+			best = str(el)
+			best_value = v
+	return best if best != "" else DAMAGE_ICON_FALLBACK
 
 ## Enemy sprite (first exported frame) for a death cause; the generic cause icon when no export exists.
 static func enemy_texture(cause: String) -> Texture2D:
@@ -228,7 +268,7 @@ static func _animate(r: TextureRect, frames: Array, frame_size: Vector2, seconds
 		(r.texture as AtlasTexture).region = Rect2(Vector2(frames[i[0]] * frame_size.x, 0), frame_size))
 	r.add_child(tm)
 
-static func _row(row_name: String, key: String, caption: String, value: String, s: int, width: int = 272) -> Control:
+static func _row(row_name: String, key: String, caption: String, value: String, s: int, width: int = 272, icon: Texture2D = null) -> Control:
 	var row := Control.new()
 	row.name = row_name
 	row.custom_minimum_size = Vector2(width * s, 18 * s)
@@ -244,7 +284,7 @@ static func _row(row_name: String, key: String, caption: String, value: String, 
 	cells.position = Vector2(s, s)
 	cells.size = Vector2((width - 8) * s, 16 * s)
 	cells.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cells.add_child(_icon_rect("Icon", icon_texture(key), 16 * s))
+	cells.add_child(_icon_rect("Icon", icon if icon != null else icon_texture(key), 16 * s))
 	var name_l := _label("Name", caption.to_upper(), 7 * s, SkinA.label_color("normal"))
 	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cells.add_child(name_l)
@@ -461,7 +501,8 @@ static func build_view(stats: Dictionary, won: bool, card: Dictionary, vp: Vecto
 	var dmg := VBoxContainer.new()
 	dmg.name = "row_damage"
 	dmg.add_theme_constant_override("separation", 0)
-	dmg.add_child(_row("line", "damage", str(lb.get("damage", _t("run.summary.l_damage"))), "%d" % int(round(total)), s))
+	dmg.add_child(_row("line", "damage", str(lb.get("damage", _t("run.summary.l_damage"))), "%d" % int(round(total)), s,
+		272, element_icon_texture(damage_icon_element(by_el))))
 	var bar := HBoxContainer.new()
 	bar.name = "ElementBar"
 	bar.add_theme_constant_override("separation", 0)
@@ -509,9 +550,9 @@ static func build_view(stats: Dictionary, won: bool, card: Dictionary, vp: Vecto
 	var tip_col := VBoxContainer.new()
 	tip_col.add_theme_constant_override("separation", 0)
 	tip_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tip_col.add_child(_label("TipHeader", _t("run.summary.tip_header").to_upper(), 7 * s, SkinA.label_color("selected")))
+	tip_col.add_child(_label("TipHeader", _t("run.summary.tip_header").to_upper(), 7 * s, TIP_INK))
 	var tip_key := str(stats.get("tip_key", ""))
-	var tip := _label("TipLabel", _t(tip_key if tip_key != "" else "run.summary.tip.fallback"), 7 * s, pad)
+	var tip := _label("TipLabel", _t(tip_key if tip_key != "" else "run.summary.tip.fallback"), 7 * s, TIP_INK)
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.custom_minimum_size = Vector2((tip_size.x - 26) * s, 0)
 	tip_col.add_child(tip)
