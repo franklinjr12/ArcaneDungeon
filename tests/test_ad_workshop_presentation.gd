@@ -20,6 +20,8 @@ func run(t) -> void:
 	test_ad_282_d_digits_from_engine(t)
 	test_ad_284_a_workshop_targets_use_practice_idol(t)
 	test_ad_284_b_factor_talks_while_shop_open(t)
+	test_ad_284_f_idol_pixels_differ_from_dummy(t)
+	test_ad_284_g_factor_talk_frames(t)
 
 func _csv_value(key: String) -> String:
 	for line in FileAccess.get_file_as_string("res://i18n/strings_en.csv").split("\n"):
@@ -334,8 +336,13 @@ func test_ad_284_a_workshop_targets_use_practice_idol(t) -> void:
 		if states.has("ad_npc_practice_idol"):
 			t.equal(states["ad_npc_practice_idol"].get("idle", ""), "idle", "AD-284a idol idle tag")
 			t.equal(states["ad_npc_practice_idol"].get("hit", ""), "hit", "AD-284a idol hit tag")
-	t.check(src.contains("Art.entity(self,practice_target_kind()"), "AD-284a dummies drawn with practice_target_kind")
+	t.check(src.contains("Art.draw_actor(self,\"ad_npc_practice_idol\""), "AD-284a idols drawn directly via Art.draw_actor")
+	t.check(not src.contains("Art.entity(self,practice_target_kind()"), "AD-284a no engine_map-gated practice_target_kind entity draw")
 	t.check(not src.contains("Art.entity(self,\"dummy\""), "AD-284a no hardcoded dummy entity draw")
+	t.check(not Art.use_art_export, "AD-284a Art.use_art_export stays false (default)")
+	t.check(Art.actor_manifest().has("ad_npc_practice_idol"), "AD-284a actor manifest has ad_npc_practice_idol")
+	for tag in ["idle", "hit", "break"]:
+		t.check(Art.actor_has_tag("ad_npc_practice_idol", tag), "AD-284a idol actor has tag %s" % tag)
 	var manifest = JSON.parse_string(FileAccess.get_file_as_string("res://art/export/manifest.json"))
 	t.check(manifest.get("assets", {}).has("ad_npc_practice_idol"), "AD-284a manifest has ad_npc_practice_idol")
 
@@ -349,3 +356,36 @@ func test_ad_284_b_factor_talks_while_shop_open(t) -> void:
 		t.equal(script.factor_tag(false), "idle", "AD-284b factor_tag(false) == idle")
 	t.check(src.contains("var shop_open"), "AD-284b canvas has var shop_open")
 	t.check(FileAccess.get_file_as_string("res://ui/run_controller.gd").contains("test_canvas.shop_open"), "AD-284b run_controller sets test_canvas.shop_open")
+
+## The suite runner is synchronous (no await), so instead of a SubViewport readback this compares what each
+## draw path would blit: the idol actor frame must exist and differ from the old dummy's frame (texture or region).
+func test_ad_284_f_idol_pixels_differ_from_dummy(t) -> void:
+	t.check(not Art.use_art_export, "AD-284f default flag false")
+	var idol: Dictionary = Art.actor_tag_frame("ad_npc_practice_idol", "idle", 0, true, false)
+	t.check(not idol.is_empty(), "AD-284f idol idle frame is drawable via draw_actor")
+	var dummy_kind: String = Art.resolve_kind("dummy")
+	t.check(dummy_kind != "ad_npc_practice_idol", "AD-284f old dummy path does not resolve to the idol (got %s)" % dummy_kind)
+	var dummy: Dictionary = Art.actor_tag_frame("dummy", "idle", 0, true, false)
+	if not idol.is_empty() and not dummy.is_empty():
+		t.check(idol["tex"] != dummy["tex"] or idol["region"] != dummy["region"], "AD-284f idol frame differs from dummy frame")
+
+func test_ad_284_g_factor_talk_frames(t) -> void:
+	var script = load(CANVAS)
+	var has_tag: bool = script != null and script.has_method("factor_tag")
+	t.check(has_tag, "AD-284g canvas has static factor_tag")
+	if has_tag:
+		t.equal(script.factor_tag(true), "talk", "AD-284g factor_tag(true) == talk")
+		t.equal(script.factor_tag(false), "idle", "AD-284g factor_tag(false) == idle")
+	var art = load("res://ui/pixel_art_renderer.gd")
+	var has_idx: bool = art.has_method("export_prop_tag_index")
+	t.check(has_idx, "AD-284g Art has static export_prop_tag_index(stem, tag, tick)")
+	if not has_idx:
+		return
+	var stem := "ad_npc_guild_factor"
+	var seen := {}
+	for tick in [0, 20, 40, 60]:
+		seen[int(art.call("export_prop_tag_index", stem, "talk", tick))] = true
+	t.check(seen.size() >= 2, "AD-284g talk tag advances through >= 2 frames (got %d)" % seen.size())
+	var n: int = int(Art.export_manifest()[stem]["tags"]["idle"]["frames"])
+	var i: int = int(art.call("export_prop_tag_index", stem, "idle", 0))
+	t.check(i >= 0 and i < n, "AD-284g idle index in range")

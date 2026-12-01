@@ -949,11 +949,10 @@ static func export_prop_rect(stem: String, at: Vector2) -> Rect2:
 static func export_prop(canvas: CanvasItem, stem: String, at: Vector2, tick: int) -> void:
 	export_prop_tag(canvas, stem, "", at, tick)
 
-## AD-282: draws an export prop with an explicit tag ("" = idle/lit/first), optional glow side file (~40%) at 2x.
-static func export_prop_tag(canvas: CanvasItem, stem: String, tag_name: String, at: Vector2, tick: int, glow: bool = false) -> void:
-	var j: Dictionary = _export_json(stem)
-	var e: Dictionary = _manifest[stem]
-	var tags: Dictionary = e["tags"]
+## AD-284: pure frame index within the tag (same math the draw uses); unknown/empty tag falls back to idle/lit/first.
+static func export_prop_tag_index(stem: String, tag_name: String, tick: int) -> int:
+	_export_data()
+	var tags: Dictionary = _manifest[stem]["tags"]
 	var tag: Dictionary
 	if tag_name != "" and tags.has(tag_name):
 		tag = tags[tag_name]
@@ -971,6 +970,19 @@ static func export_prop_tag(canvas: CanvasItem, stem: String, tag_name: String, 
 		if elapsed < acc:
 			idx = i
 			break
+	return idx
+
+## AD-282: draws an export prop with an explicit tag ("" = idle/lit/first), optional glow side file (~40%) at 2x.
+static func export_prop_tag(canvas: CanvasItem, stem: String, tag_name: String, at: Vector2, tick: int, glow: bool = false) -> void:
+	var j: Dictionary = _export_json(stem)
+	var e: Dictionary = _manifest[stem]
+	var tags: Dictionary = e["tags"]
+	var tag: Dictionary
+	if tag_name != "" and tags.has(tag_name):
+		tag = tags[tag_name]
+	else:
+		tag = tags["idle"] if tags.has("idle") else (tags["lit"] if tags.has("lit") else tags[tags.keys()[0]])
+	var idx := export_prop_tag_index(stem, tag_name, tick)
 	var f: Dictionary = j["frames"][int(tag["from"]) + idx]["frame"]
 	var pv := Vector2(float(e["pivot"][0]), float(e["pivot"][1]))
 	var dest := Rect2(at - pv * 2.0, Vector2(f["w"], f["h"]) * 2.0)
