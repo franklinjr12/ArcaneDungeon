@@ -18,10 +18,18 @@ var shrine_prompt_at := Vector2.INF
 var interact_key := "F"
 ## AD-276: debug labels are off by default and never drawn in release builds.
 var show_debug := false
+var shop_open := false
 var _last_actor_at := Vector2.INF
 ## AD-277: workshop environment layout (data), cached.
 const WORKSHOP_LAYOUT_PATH := "res://world/data/workshop_layout.json"
 static var _workshop_layout: Dictionary = {}
+
+## AD-284: the practice targets use the engine-map key "dummy", which resolves to ad_npc_practice_idol.
+static func practice_target_kind() -> String:
+	return "dummy"
+
+static func factor_tag(open: bool) -> String:
+	return "talk" if open else "idle"
 
 static func workshop_layout() -> Dictionary:
 	if _workshop_layout.is_empty():
@@ -150,7 +158,7 @@ func _draw() -> void:
 			if desk_at != Vector2.INF:
 				Art.export_prop_tag(self,"ad_prp_sigil_desk","interact" if at_desk else "idle",desk_at,tick,true)
 		else:
-			Art.export_prop_tag(self,str(it["art"]),"",it["at"],tick,bool(it["glow"]))
+			Art.export_prop_tag(self,str(it["art"]),factor_tag(shop_open) if str(it["id"]) == "factor" else "",it["at"],tick,bool(it["glow"]))
 	if door_at != Vector2.INF:
 		Art.export_prop(self,str(layout.get("exit",{}).get("art","")),door_at,tick)
 	if not ready:
@@ -184,13 +192,14 @@ func _draw() -> void:
 	_practice_mats(dummies,layout)
 	for i in dummies.size():
 		var t = dummies[i]
-		Art.entity(self,"dummy",t.position,tick,t.motion, false,false,not t.alive())
-		if t.id == selected_id:
-			draw_arc(t.position,t.radius+10,0,TAU,36,Color("#fbd287"),2)
-		var lit: bool = t.id == selected_id
+		var struck := false
 		for v in runner.visuals:
 			if v["kind"] == "hit" and int(v["until"]) > tick and v["position"].distance_to(t.position) <= t.radius+16.0:
-				lit = true
+				struck = true
+		Art.entity(self,practice_target_kind(),t.position,tick,t.motion, false,struck,not t.alive())
+		if t.id == selected_id:
+			draw_arc(t.position,t.radius+10,0,TAU,36,Color("#fbd287"),2)
+		var lit: bool = t.id == selected_id or struck
 		var post_at: Vector2 = t.position+Vector2(0,POST_FOOT_DY)
 		Art.target_post(self,post_at,i+1,lit,false)
 		Art.draw_digit(self,mini(i+1,7),Art.target_post_glyph_origin(post_at),lit)
