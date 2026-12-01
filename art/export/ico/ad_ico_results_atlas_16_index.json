@@ -1,0 +1,146 @@
+{
+ "atlas": "ad_ico_results_atlas_16.png",
+ "grid": {
+  "cell": 16,
+  "stride": 18,
+  "extrude": 1,
+  "columns": 5,
+  "rows": 2,
+  "png_size": [
+   90,
+   36
+  ]
+ },
+ "icons": {
+  "ad_ico_res_time": {
+   "cell": [
+    0,
+    0
+   ],
+   "index": 0,
+   "family": "results_stat",
+   "frame_name": "ad_ico_results_atlas_16_icons_00",
+   "x": 1,
+   "y": 1,
+   "w": 16,
+   "h": 16
+  },
+  "ad_ico_res_depth": {
+   "cell": [
+    1,
+    0
+   ],
+   "index": 1,
+   "family": "results_stat",
+   "frame_name": "ad_ico_results_atlas_16_icons_01",
+   "x": 19,
+   "y": 1,
+   "w": 16,
+   "h": 16
+  },
+  "ad_ico_res_enemies": {
+   "cell": [
+    2,
+    0
+   ],
+   "index": 2,
+   "family": "results_stat",
+   "frame_name": "ad_ico_results_atlas_16_icons_02",
+   "x": 37,
+   "y": 1,
+   "w": 16,
+   "h": 16
+  },
+  "ad_ico_res_bosses": {
+   "cell": [
+    3,
+    0
+   ],
+   "index": 3,
+   "family": "results_stat",
+   "frame_name": "ad_ico_results_atlas_16_icons_03",
+   "x": 55,
+   "y": 1,
+   "w": 16,
+   "h": 16
+  },
+  "ad_ico_res_coins": {
+   "cell": [
+    4,
+    0
+   ],
+   "index": 4,
+   "family": "results_stat",
+   "frame_name": "ad_ico_results_atlas_16_icons_04",
+   "x": 73,
+   "y": 1,
+   "w": 16,
+   "h": 16
+  },
+  "ad_ico_res_damage": {
+   "cell": [
+    0,
+    1
+   ],
+   "index": 5,
+   "family": "results_stat",
+   "frame_name": "ad_ico_results_atlas_16_icons_05",
+   "x": 1,
+   "y": 19,
+   "w": 16,
+   "h": 16
+  },
+  "ad_ico_res_spells": {
+   "cell": [
+    1,
+    1
+   ],
+   "index": 6,
+   "family": "results_stat",
+   "frame_name": "ad_ico_results_atlas_16_icons_06",
+   "x": 19,
+   "y": 19,
+   "w": 16,
+   "h": 16
+  },
+  "ad_ico_res_combo": {
+   "cell": [
+    2,
+    1
+   ],
+   "index": 7,
+   "family": "results_stat",
+   "frame_name": "ad_ico_results_atlas_16_icons_07",
+   "x": 37,
+   "y": 19,
+   "w": 16,
+   "h": 16
+  },
+  "ad_ico_res_death": {
+   "cell": [
+    3,
+    1
+   ],
+   "index": 8,
+   "family": "results_stat",
+   "frame_name": "ad_ico_results_atlas_16_icons_08",
+   "x": 55,
+   "y": 19,
+   "w": 16,
+   "h": 16
+  },
+  "ad_ico_res_unlock": {
+   "cell": [
+    4,
+    1
+   ],
+   "index": 9,
+   "family": "results_stat",
+   "frame_name": "ad_ico_results_atlas_16_icons_09",
+   "x": 73,
+   "y": 19,
+   "w": 16,
+   "h": 16
+  }
+ }
+}

@@ -41,6 +41,13 @@ func run(t) -> void:
 	test_ad_279_g_readable(t)
 	if t.failed == failed_279:
 		print("ACCEPT AD-279 a) header b) card c) stat rows d) portrait+cause e) tip box f) buttons+focus g) readable: all checks passed")
+	var failed_283: int = t.failed
+	test_ad_283_a_win_death_distinct(t)
+	test_ad_283_b_stat_icons(t)
+	test_ad_283_c_card_plates_flat_dim(t)
+	test_ad_283_d_assets_exported(t)
+	if t.failed == failed_283:
+		print("ACCEPT AD-283 a) win/death distinct b) stat icons c) card+plates+flat dim d) assets exported: all checks passed")
 
 func _cfg() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(Flow.CONFIG_V2))
@@ -399,3 +406,137 @@ func test_ad_279_g_readable(t) -> void:
 		else:
 			t.check(false,"AD-279 g) Card exists at %dx%d" % [vp.x,vp.y])
 		_free_views()
+
+
+# ---- AD-283: AD-280 art import ----
+const UI_DIR := "res://art/export/ui/"
+const ICO_ATLAS := "res://art/export/ico/ad_ico_results_atlas_16.png"
+const ICO_INDEX := "res://art/export/ico/ad_ico_results_atlas_16_index.json"
+
+# Resource path of a texture, looking through an AtlasTexture only when it has no own path.
+func _tpath(tex: Texture2D) -> String:
+	return "" if tex == null else tex.resource_path
+
+# Texture path used by a node: TextureRect/NinePatchRect texture, or a StyleBoxTexture
+# (theme slot `slot`, or the panel/normal override).
+func _node_tex_path(n: Node, slot := "panel") -> String:
+	if n == null:
+		return ""
+	if n is NinePatchRect or n is TextureRect:
+		return _tpath(n.texture)
+	if n is Control:
+		var sb: StyleBox = n.get_theme_stylebox(slot)
+		if sb is StyleBoxTexture:
+			return _tpath(sb.texture)
+	return ""
+
+func test_ad_283_a_win_death_distinct(t) -> void:
+	var banners := {}
+	var heroes := {}
+	for won in [true,false]:
+		var tag := "AD-283 a) (won=%s)" % won
+		var v := _view(t,won,Vector2i(1280,720),tag)
+		if v == null:
+			continue
+		var b = v.find_child("Banner",true,false)
+		var want := UI_DIR + ("ad_ui_results_banner_victory" if won else "ad_ui_results_banner_fallen")
+		var bp: String = _node_tex_path(b)
+		banners[won] = bp
+		t.check(bp.begins_with(want),tag+" Banner texture starts with "+want)
+		var h = v.find_child("Header",true,false)
+		t.check(h is Label,tag+" Header is a Label")
+		if h is Label:
+			t.equal(h.text,"VICTORY" if won else "YOU DIED",tag+" header text")
+			t.check(_font_size(h) >= 24,tag+" header font size >= 24")
+		var hero = v.find_child("Hero",true,false)
+		t.check(hero is TextureRect and hero.texture != null,tag+" Hero is a TextureRect with a texture")
+		var hp: String = _node_tex_path(hero)
+		t.check(hp.begins_with("res://art/export/chr/ad_chr_mage_results") or (hero is TextureRect and hero.texture is AtlasTexture and _tpath(hero.texture.atlas).begins_with("res://art/export/chr/ad_chr_mage_results")),tag+" Hero uses ad_chr_mage_results")
+		var pose := "victory" if won else "defeat"
+		t.equal(str(hero.get_meta("pose","")) if hero != null else "",pose,tag+" Hero meta pose")
+		heroes[won] = hero.texture if hero is TextureRect else null
+		var ped = v.find_child("Pedestal",true,false)
+		var pp: String = ped.texture.resource_path if ped is TextureRect and ped.texture != null else ""
+		if pp == "" and ped is TextureRect and ped.texture is AtlasTexture:
+			pp = _tpath(ped.texture.atlas)
+		t.check(pp.begins_with("res://art/export/prp/ad_prp_results_pedestal"),tag+" Pedestal uses ad_prp_results_pedestal")
+		t.equal(str(ped.get_meta("pose","")) if ped != null else "","victory" if won else "fallen",tag+" Pedestal meta pose")
+		_free_views()
+	if banners.has(true) and banners.has(false):
+		t.check(banners[true] != banners[false],"AD-283 a) win and death banners differ")
+	if heroes.has(true) and heroes.has(false) and heroes[true] != null and heroes[false] != null:
+		var same: bool = heroes[true] == heroes[false]
+		if not same and heroes[true] is AtlasTexture and heroes[false] is AtlasTexture:
+			same = heroes[true].region == heroes[false].region
+		t.check(not same,"AD-283 a) Hero frame differs between win and death")
+
+func test_ad_283_b_stat_icons(t) -> void:
+	var keys = RunSummary.get("ICON_KEYS")
+	t.check(keys is Dictionary,"AD-283 b) ICON_KEYS is a Dictionary")
+	var idx = JSON.parse_string(FileAccess.get_file_as_string(ICO_INDEX)) if FileAccess.file_exists(ICO_INDEX) else null
+	var icons: Dictionary = idx.get("icons",{}) if idx is Dictionary else {}
+	t.check(not icons.is_empty(),"AD-283 b) results icon atlas index has icons")
+	if keys is Dictionary:
+		for k in keys.keys():
+			var nm := "ad_ico_" + str(keys[k])
+			t.check(icons.has(nm) and nm.begins_with("ad_ico_res_"),"AD-283 b) ICON_KEYS.%s -> %s is an ad_ico_res_* index entry" % [k,nm])
+			var tex = RunSummary.icon_texture(k)
+			t.check(tex is AtlasTexture,"AD-283 b) icon_texture(%s) is an AtlasTexture" % k)
+			if tex is AtlasTexture:
+				t.equal(_tpath(tex.atlas),ICO_ATLAS,"AD-283 b) icon_texture(%s) atlas" % k)
+				t.equal(tex.region.size,Vector2(16,16),"AD-283 b) icon_texture(%s) region 16x16" % k)
+	for vp in [Vector2i(1280,720),Vector2i(1920,1080)]:
+		for won in [true,false]:
+			var tag := "AD-283 b) %dx%d won=%s" % [vp.x,vp.y,won]
+			var v := _view(t,won,vp,tag)
+			if v == null:
+				continue
+			var rows = v.find_child("StatRows",true,false)
+			t.check(rows != null,tag+" StatRows exists")
+			if rows != null:
+				var n := 0
+				for r in rows.get_children():
+					if not str(r.name).begins_with("row_"):
+						continue
+					n += 1
+					var scope: Node = r
+					if r.name == "row_damage" and r.find_child("line",true,false) != null:
+						scope = r.find_child("line",true,false)
+					var ic = scope.find_child("Icon",true,false)
+					var ok: bool = ic is TextureRect and ic.texture is AtlasTexture and _tpath(ic.texture.atlas) == ICO_ATLAS
+					t.check(ok,"%s %s Icon from results atlas" % [tag,r.name])
+				t.check(n >= 6,tag+" has >= 6 stat rows")
+			_free_views()
+
+func test_ad_283_c_card_plates_flat_dim(t) -> void:
+	var v := _view(t,false,Vector2i(1280,720),"AD-283 c)")
+	if v == null:
+		return
+	t.equal(_node_tex_path(v.find_child("Card",true,false)),UI_DIR+"ad_ui_results_card_9slice.png","AD-283 c) Card 9-slice texture")
+	var rows = v.find_child("StatRows",true,false)
+	t.check(rows != null,"AD-283 c) StatRows exists")
+	if rows != null:
+		for r in rows.get_children():
+			if not str(r.name).begins_with("row_"):
+				continue
+			t.equal(_node_tex_path(r.find_child("Plate",true,false)),UI_DIR+"ad_ui_results_row_plate.png","AD-283 c) %s Plate texture" % r.name)
+	t.equal(_node_tex_path(v.find_child("TipBox",true,false)),UI_DIR+"ad_ui_results_tip_plate.png","AD-283 c) TipBox plate texture")
+	var dim = v.find_child("Dim",true,false)
+	t.check(dim is ColorRect and dim.material == null,"AD-283 c) Dim is a flat ColorRect (no material)")
+	t.check(v.find_child("Vignette",true,false) == null,"AD-283 c) no Vignette node")
+	for pair in [["RunAgainButton","primary"],["MenuButton","secondary"]]:
+		var b = v.find_child(pair[0],true,false)
+		var sb: StyleBox = b.get_theme_stylebox("normal") if b is Button else null
+		t.check(sb is StyleBoxTexture,"AD-283 c) %s normal is a StyleBoxTexture" % pair[0])
+		if sb is StyleBoxTexture:
+			t.equal(_tpath(sb.texture),UI_DIR+"ad_ui_results_button_%s.png" % pair[1],"AD-283 c) %s normal texture" % pair[0])
+	_free_views()
+
+func test_ad_283_d_assets_exported(t) -> void:
+	for n in ["banner_victory","banner_fallen","card_9slice","card_socket","row_divider","row_plate","stage_9slice","tip_plate","button_primary","button_secondary"]:
+		var p := UI_DIR + "ad_ui_results_%s.png" % n
+		t.check(ResourceLoader.exists(p),"AD-283 d) exists "+p)
+	t.check(ResourceLoader.exists(ICO_ATLAS),"AD-283 d) exists "+ICO_ATLAS)
+	t.check(FileAccess.file_exists(ICO_INDEX),"AD-283 d) exists "+ICO_INDEX)
+	t.check(ResourceLoader.exists("res://art/export/chr/ad_chr_mage_results.png"),"AD-283 d) exists res://art/export/chr/ad_chr_mage_results.png")
+	t.check(ResourceLoader.exists("res://art/export/prp/ad_prp_results_pedestal.png"),"AD-283 d) exists res://art/export/prp/ad_prp_results_pedestal.png")
