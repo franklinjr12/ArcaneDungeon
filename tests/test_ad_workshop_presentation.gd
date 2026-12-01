@@ -18,6 +18,8 @@ func run(t) -> void:
 	test_ad_282_b_props_never_block(t)
 	test_ad_282_c_desk_interact_tag(t)
 	test_ad_282_d_digits_from_engine(t)
+	test_ad_284_a_workshop_targets_use_practice_idol(t)
+	test_ad_284_b_factor_talks_while_shop_open(t)
 
 func _csv_value(key: String) -> String:
 	for line in FileAccess.get_file_as_string("res://i18n/strings_en.csv").split("\n"):
@@ -315,3 +317,35 @@ func test_ad_282_d_digits_from_engine(t) -> void:
 	t.check(src.contains("draw_digit("), "AD-282d canvas calls draw_digit")
 	t.check(not src.contains("\"#\"+str("), "AD-282d no '#'+str( label in canvas")
 	t.check(not src.contains("debug_label_strings(false"), "AD-282d no debug_label_strings in release draw path")
+
+## AD-284: practice idols replace the workshop dummies; factor talks while the shop is open.
+func test_ad_284_a_workshop_targets_use_practice_idol(t) -> void:
+	var script = load(CANVAS)
+	var src := FileAccess.get_file_as_string(CANVAS)
+	var has_kind: bool = script.has_method("practice_target_kind")
+	t.check(has_kind, "AD-284a canvas has practice_target_kind")
+	if has_kind:
+		var kind: String = script.practice_target_kind()
+		var map = JSON.parse_string(FileAccess.get_file_as_string("res://art/export/engine_map.json"))
+		var entities: Dictionary = map.get("entities", {})
+		var states: Dictionary = map.get("states", {})
+		t.equal(entities.get(kind, ""), "ad_npc_practice_idol", "AD-284a workshop target entity key is ad_npc_practice_idol")
+		t.check(states.has("ad_npc_practice_idol"), "AD-284a states has ad_npc_practice_idol")
+		if states.has("ad_npc_practice_idol"):
+			t.equal(states["ad_npc_practice_idol"].get("idle", ""), "idle", "AD-284a idol idle tag")
+			t.equal(states["ad_npc_practice_idol"].get("hit", ""), "hit", "AD-284a idol hit tag")
+	t.check(src.contains("Art.entity(self,practice_target_kind()"), "AD-284a dummies drawn with practice_target_kind")
+	t.check(not src.contains("Art.entity(self,\"dummy\""), "AD-284a no hardcoded dummy entity draw")
+	var manifest = JSON.parse_string(FileAccess.get_file_as_string("res://art/export/manifest.json"))
+	t.check(manifest.has("ad_npc_practice_idol"), "AD-284a manifest has ad_npc_practice_idol")
+
+func test_ad_284_b_factor_talks_while_shop_open(t) -> void:
+	var script = load(CANVAS)
+	var src := FileAccess.get_file_as_string(CANVAS)
+	var has_tag: bool = script.has_method("factor_tag")
+	t.check(has_tag, "AD-284b canvas has static factor_tag")
+	if has_tag:
+		t.equal(script.factor_tag(true), "talk", "AD-284b factor_tag(true) == talk")
+		t.equal(script.factor_tag(false), "idle", "AD-284b factor_tag(false) == idle")
+	t.check(src.contains("var shop_open"), "AD-284b canvas has var shop_open")
+	t.check(FileAccess.get_file_as_string("res://ui/run_controller.gd").contains("test_canvas.shop_open"), "AD-284b run_controller sets test_canvas.shop_open")
