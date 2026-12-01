@@ -1216,6 +1216,9 @@ func _rune_label(id: String) -> String:
 	return id if text == key else text
 
 func _sync_shop() -> void:
+	if test_canvas != null:
+		test_canvas.shop_open = shop_open and flow != null and flow.state == "workshop"
+		test_canvas.queue_redraw()
 	if shop_overlay != null:
 		shop_overlay.visible = shop_open and flow != null and flow.state == "workshop" and not editor_open
 		shop_overlay.focus_default()
