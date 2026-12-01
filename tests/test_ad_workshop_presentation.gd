@@ -337,7 +337,7 @@ func test_ad_284_a_workshop_targets_use_practice_idol(t) -> void:
 	t.check(src.contains("Art.entity(self,practice_target_kind()"), "AD-284a dummies drawn with practice_target_kind")
 	t.check(not src.contains("Art.entity(self,\"dummy\""), "AD-284a no hardcoded dummy entity draw")
 	var manifest = JSON.parse_string(FileAccess.get_file_as_string("res://art/export/manifest.json"))
-	t.check(manifest.has("ad_npc_practice_idol"), "AD-284a manifest has ad_npc_practice_idol")
+	t.check(manifest.get("assets", {}).has("ad_npc_practice_idol"), "AD-284a manifest has ad_npc_practice_idol")
 
 func test_ad_284_b_factor_talks_while_shop_open(t) -> void:
 	var script = load(CANVAS)
