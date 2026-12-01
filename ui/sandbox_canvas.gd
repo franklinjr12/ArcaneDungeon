@@ -196,7 +196,8 @@ func _draw() -> void:
 		for v in runner.visuals:
 			if v["kind"] == "hit" and int(v["until"]) > tick and v["position"].distance_to(t.position) <= t.radius+16.0:
 				struck = true
-		Art.entity(self,practice_target_kind(),t.position,tick,t.motion, false,struck,not t.alive())
+		var idol_tag := "break" if not t.alive() else ("hit" if struck else "idle")
+		Art.draw_actor(self,"ad_npc_practice_idol",t.position,{"tag": idol_tag, "elapsed": tick*1000/60, "loop": idol_tag != "break"})
 		if t.id == selected_id:
 			draw_arc(t.position,t.radius+10,0,TAU,36,Color("#fbd287"),2)
 		var lit: bool = t.id == selected_id or struck
