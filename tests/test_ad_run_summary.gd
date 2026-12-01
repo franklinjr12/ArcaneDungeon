@@ -610,7 +610,8 @@ func test_ad_285_b_damage_icon(t) -> void:
 	_free_views()
 
 func test_ad_285_c_tip_contrast(t) -> void:
-	var img := Image.load_from_file(TIP_PLATE_PATH)
+	var tip_tex = load(TIP_PLATE_PATH) # imported texture (Image.load_from_file on res:// logs an engine warning)
+	var img: Image = tip_tex.get_image() if tip_tex is Texture2D else null
 	t.check(img != null and not img.is_empty(),"AD-285 c) tip plate image loads")
 	var v := _view(t,false,Vector2i(1280,720),"AD-285 c)")
 	if v != null and img != null and not img.is_empty():
