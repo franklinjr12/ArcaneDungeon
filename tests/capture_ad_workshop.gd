@@ -1,8 +1,9 @@
 extends SceneTree
 ## AD-277/AD-282/AD-284 workshop capture (developer capture, not a test: needs a display). run ALONE with
 ##   xvfb-run -a /usr/local/bin/godot --path . --script res://tests/capture_ad_workshop.gd -- <dir outside the repo>
-## Writes ad277_<w>x<h>_workshop.png per size (1280x720, 1920x1080) into the given directory
-## plus ad284_<w>x<h>_{overview,desk,practice,shop_open}.png (AD-284 idols + factor talk; use /workspace/tmp/capt/AD-284).
+## Writes ad284_<w>x<h>_{overview,desk,practice,shop_open}.png per size (1280x720, 1920x1080) into the given directory
+## (AD-284 idols + factor talk; AD-286 retake: overview is the only spawn frame, shop_open is taken at the desk; use /workspace/tmp/capt/AD-286).
+## AD-286 also writes full_frame_<w>x<h>_workshop.png (normal play, no debug) for the visual audit.
 ## (default user://ad277). Never commit captures; the Drive upload is manual.
 const SETTLE_FRAMES := 4
 var out_dir := "user://ad277"
@@ -70,9 +71,7 @@ func _run() -> void:
 	for size in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
 		root.size = size
 		await process_frame
-		var tag := "ad277_%dx%d" % [size.x, size.y]
-		control.test_canvas.hover = control.test_canvas.runner.actor.position + Vector2(120, 40)
-		await _shoot(tag + "_workshop")
+		# AD-286: no separate ad277 workshop frame; it was the same frame as the ad284 overview (identical md5).
 		await _shoot_ad282(size)
 	quit(1 if failed else 0)
 
@@ -108,10 +107,26 @@ func _shoot_ad282(size: Vector2i) -> void:
 	control.test_canvas.hover = control.test_canvas.runner.actor.position + Vector2(160, 0)
 	await _shoot(tag + "_practice")
 	control.test_canvas.runner.actor.position = spawn
-	# AD-284: factor talking while the shop panel is open
-	control.test_canvas.hover = spawn + Vector2(120, 40)
+	# AD-284/AD-286: factor talking while the shop panel is open, with the actor at the Sigil Desk
+	for it in items:
+		if str(it["id"]) == "sigil_desk":
+			control.test_canvas.runner.actor.position = (it["zone"] as Rect2).get_center()
+	control.test_canvas.hover = control.test_canvas.runner.actor.position + Vector2(0, 120)
+	# AD-286: the clock is frozen while physics is off, so the talk loop stays on whichever frame tick 0 gives.
+	# Advance only the clock tick (no game logic) until the talk tag is on index 1 (sprite frame 5, the open mouth).
+	# Note: even on that frame the factor pixels did not change in the AD-286 captures; see the task Notes.
+	var art = load("res://ui/pixel_art_renderer.gd")
+	var clk = control.test_canvas.runner.clock
+	for guard in 480:
+		if art.export_prop_tag_index("ad_npc_guild_factor", "talk", clk.tick) == 1:
+			break
+		clk.step_once()
 	control.test_canvas.shop_open = true
 	control.test_canvas.queue_redraw()
 	await _shoot(tag + "_shop_open")
 	control.test_canvas.shop_open = false
+	control.test_canvas.runner.actor.position = spawn
 	control.test_canvas.queue_redraw()
+	# AD-286 visual audit: normal play at the spawn, no debug overlay, at a later tick so it is not a byte copy of overview.
+	control.test_canvas.hover = spawn + Vector2(120, 40)
+	await _shoot("full_frame_%dx%d_workshop" % [size.x, size.y])
