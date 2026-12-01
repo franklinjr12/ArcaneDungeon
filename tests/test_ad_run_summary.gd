@@ -48,6 +48,12 @@ func run(t) -> void:
 	test_ad_283_d_assets_exported(t)
 	if t.failed == failed_283:
 		print("ACCEPT AD-283 a) win/death distinct b) stat icons c) card+plates+flat dim d) assets exported: all checks passed")
+	var failed_285: int = t.failed
+	test_ad_285_a_room_label_hidden(t)
+	test_ad_285_b_damage_icon(t)
+	test_ad_285_c_tip_contrast(t)
+	if t.failed == failed_285:
+		print("ACCEPT AD-285 a) room label hidden under results b) damage icon is an element icon c) tip contrast >= 4.5: all checks passed")
 
 func _cfg() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(Flow.CONFIG_V2))
@@ -212,7 +218,7 @@ func test_ad_270_d_layout(t) -> void:
 
 # ---- AD-279: real presentation (build_view) ----
 const PORTRAIT_PATH := "res://art/export/por/ad_por_mage_32.png"
-const ICON_KEY_NAMES := ["rooms_cleared","time","coins","best_hit","combos","damage","tip","cause"]
+const ICON_KEY_NAMES := ["rooms_cleared","time","coins","best_hit","combos","tip","cause"] # AD-285: damage uses an element icon
 const ROW_ORDER := ["row_rooms_cleared","row_time","row_coins","row_best_hit","row_combos","row_damage"]
 var _views: Array = []
 
@@ -503,8 +509,10 @@ func test_ad_283_b_stat_icons(t) -> void:
 					if r.name == "row_damage" and r.find_child("line",true,false) != null:
 						scope = r.find_child("line",true,false)
 					var ic = scope.find_child("Icon",true,false)
-					var ok: bool = ic is TextureRect and ic.texture is AtlasTexture and _tpath(ic.texture.atlas) == ICO_ATLAS
-					t.check(ok,"%s %s Icon from results atlas" % [tag,r.name])
+					# AD-285: the damage row shows an element icon (demo atlas); the other rows stay on the results atlas.
+					var want_atlas := ELEMENT_ICON_ATLAS if r.name == "row_damage" else ICO_ATLAS
+					var ok: bool = ic is TextureRect and ic.texture is AtlasTexture and _tpath(ic.texture.atlas) == want_atlas
+					t.check(ok,"%s %s Icon from %s" % [tag,r.name,want_atlas.get_file()])
 				t.check(n >= 6,tag+" has >= 6 stat rows")
 			_free_views()
 
@@ -540,3 +548,83 @@ func test_ad_283_d_assets_exported(t) -> void:
 	t.check(FileAccess.file_exists(ICO_INDEX),"AD-283 d) exists "+ICO_INDEX)
 	t.check(ResourceLoader.exists("res://art/export/chr/ad_chr_mage_results.png"),"AD-283 d) exists res://art/export/chr/ad_chr_mage_results.png")
 	t.check(ResourceLoader.exists("res://art/export/prp/ad_prp_results_pedestal.png"),"AD-283 d) exists res://art/export/prp/ad_prp_results_pedestal.png")
+
+# ---- AD-285: room label under results, element icon for damage, tip text contrast ----
+const COMBAT_CANVAS_PATH := "res://ui/combat_canvas.gd"
+const ELEMENT_ICON_ATLAS := "res://art/export/ico/ad_ico_atlas_demo.png"
+const ELEMENT_ICON_INDEX := "res://art/export/ico/ad_ico_atlas_demo_index.json"
+const TIP_PLATE_PATH := "res://art/export/ui/ad_ui_results_tip_plate.png"
+
+# WCAG relative luminance of an sRGB colour (0..1 channels).
+func _rel_lum(c: Color) -> float:
+	var lin := func(v: float) -> float:
+		return v / 12.92 if v <= 0.03928 else pow((v + 0.055) / 1.055, 2.4)
+	return 0.2126 * lin.call(c.r) + 0.7152 * lin.call(c.g) + 0.0722 * lin.call(c.b)
+
+func _contrast(a: Color, b: Color) -> float:
+	var la := _rel_lum(a)
+	var lb := _rel_lum(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+func test_ad_285_a_room_label_hidden(t) -> void:
+	# The room label (stage / room id) is drawn by the canvas's SlotHUD; it must not draw while results cover the arena.
+	var canvas = load(COMBAT_CANVAS_PATH).new()
+	Engine.get_main_loop().root.add_child(canvas)
+	t.check(canvas.has_method("set_results_open"),"AD-285 a) CombatCanvas.set_results_open exists")
+	if canvas.has_method("set_results_open"):
+		canvas.set_results_open(false)
+		t.check(canvas.slot_hud != null and canvas.slot_hud.visible,"AD-285 a) room label HUD drawn during play")
+		canvas.set_results_open(true)
+		t.check(canvas.slot_hud != null and not canvas.slot_hud.visible,"AD-285 a) no room label drawn while the results screen is open")
+		t.check(canvas.get("results_open") == true,"AD-285 a) results_open flag set")
+		canvas.set_results_open(false)
+		t.check(canvas.slot_hud.visible,"AD-285 a) room label HUD back after results close")
+	Engine.get_main_loop().root.remove_child(canvas)
+	canvas.free()
+
+func test_ad_285_b_damage_icon(t) -> void:
+	var keys = RunSummary.get("ICON_KEYS")
+	t.check(keys is Dictionary and not keys.has("damage"),"AD-285 b) damage row has no results-atlas key")
+	t.equal(RunSummary.damage_icon_element({"fire":10.0,"lightning":30.0}),"lightning","AD-285 b) damage icon is the dominant element")
+	t.equal(RunSummary.damage_icon_element({}),"fire","AD-285 b) no damage -> fire icon fallback")
+	var idx = JSON.parse_string(FileAccess.get_file_as_string(ELEMENT_ICON_INDEX))
+	var icons: Dictionary = idx.get("icons",{}) if idx is Dictionary else {}
+	for el in ["fire","water","lightning"]:
+		var tex = RunSummary.element_icon_texture(el)
+		var nm: String = "ad_ico_" + str(el)
+		t.check(icons.has(nm),"AD-285 b) element index has "+nm)
+		t.check(tex is AtlasTexture and _tpath(tex.atlas) == ELEMENT_ICON_ATLAS,"AD-285 b) element_icon_texture(%s) from the demo atlas" % el)
+		if tex is AtlasTexture and icons.has(nm):
+			t.equal(tex.region,Rect2(icons[nm]["x"],icons[nm]["y"],16,16),"AD-285 b) element_icon_texture(%s) region" % el)
+	var v := _view(t,false,Vector2i(1280,720),"AD-285 b)")
+	if v != null:
+		var dmg = v.find_child("row_damage",true,false)
+		var best = v.find_child("row_best_hit",true,false)
+		var dic = dmg.find_child("Icon",true,false) if dmg != null else null
+		var bic = best.find_child("Icon",true,false) if best != null else null
+		t.check(dic is TextureRect and dic.texture is AtlasTexture,"AD-285 b) damage row has an icon texture")
+		t.check(bic is TextureRect and bic.texture is AtlasTexture,"AD-285 b) best-hit row has an icon texture")
+		if dic is TextureRect and bic is TextureRect and dic.texture is AtlasTexture and bic.texture is AtlasTexture:
+			t.check(_tpath(dic.texture.atlas) != _tpath(bic.texture.atlas) or dic.texture.region != bic.texture.region,"AD-285 b) damage and best-hit rows use different icons")
+			t.check(_tpath(dic.texture.atlas) == ELEMENT_ICON_ATLAS and dic.texture.region == RunSummary.element_icon_texture("lightning").region,"AD-285 b) damage row shows the dominant element (lightning) icon")
+	_free_views()
+
+func test_ad_285_c_tip_contrast(t) -> void:
+	var img := Image.load_from_file(TIP_PLATE_PATH)
+	t.check(img != null and not img.is_empty(),"AD-285 c) tip plate image loads")
+	var v := _view(t,false,Vector2i(1280,720),"AD-285 c)")
+	if v != null and img != null and not img.is_empty():
+		for n in ["TipHeader","TipLabel"]:
+			var l = v.find_child(n,true,false)
+			t.check(l is Label,"AD-285 c) %s is a Label" % n)
+			if l is Label:
+				var ink: Color = l.get_theme_color("font_color")
+				var worst := 99.0
+				# Worst case over every opaque pixel inside the plate's 9-slice content area (margins L18 T6 R6 B6).
+				for x in range(18, img.get_width() - 6):
+					for y in range(6, img.get_height() - 6):
+						var p := img.get_pixel(x, y)
+						if p.a >= 0.5:
+							worst = minf(worst, _contrast(ink, p))
+				t.check(worst >= 4.5,"AD-285 c) %s text on tip plate contrast %.2f >= 4.5" % [n, worst])
+	_free_views()
