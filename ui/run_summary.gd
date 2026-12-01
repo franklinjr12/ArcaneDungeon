@@ -499,7 +499,7 @@ static func build_view(stats: Dictionary, won: bool, card: Dictionary, vp: Vecto
 	var tip_box := PanelContainer.new()
 	tip_box.name = "TipBox"
 	tip_box.add_theme_stylebox_override("panel", _sbt("ad_ui_results_tip_plate.png", Rect2(), [18, 6, 6, 6], [20, 5, 6, 4]))
-	var tip_size := Vector2(inner.x, 26)
+	var tip_size := Vector2(inner.x, 28) # two 7 px lines need ~19 px inside the 5+4 content margins
 	_scaled(tip_box, tip_size, s)
 	var tip_row := HBoxContainer.new()
 	tip_row.add_theme_constant_override("separation", 4 * s)
