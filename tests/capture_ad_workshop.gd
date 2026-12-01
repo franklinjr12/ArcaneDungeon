@@ -1,7 +1,8 @@
 extends SceneTree
-## AD-277 workshop capture (developer capture, not a test: needs a display). run ALONE with
+## AD-277/AD-282/AD-284 workshop capture (developer capture, not a test: needs a display). run ALONE with
 ##   xvfb-run -a /usr/local/bin/godot --path . --script res://tests/capture_ad_workshop.gd -- <dir outside the repo>
 ## Writes ad277_<w>x<h>_workshop.png per size (1280x720, 1920x1080) into the given directory
+## plus ad284_<w>x<h>_{overview,desk,practice,shop_open}.png (AD-284 idols + factor talk; use /workspace/tmp/capt/AD-284).
 ## (default user://ad277). Never commit captures; the Drive upload is manual.
 const SETTLE_FRAMES := 4
 var out_dir := "user://ad277"
@@ -75,9 +76,9 @@ func _run() -> void:
 		await _shoot_ad282(size)
 	quit(1 if failed else 0)
 
-## AD-282: overview (mage at spawn), desk (inside the Sigil Desk interact zone), practice (left end of the mat).
+## AD-282/AD-284: overview (mage at spawn), desk (inside the Sigil Desk interact zone), practice (left end of the mat).
 func _shoot_ad282(size: Vector2i) -> void:
-	var tag := "ad282_%dx%d" % [size.x, size.y]
+	var tag := "ad284_%dx%d" % [size.x, size.y]
 	var view: Vector2 = control.test_canvas.size
 	var canvas_script = load("res://ui/sandbox_canvas.gd")
 	var items: Array = canvas_script.resolve_layout(canvas_script.workshop_layout(), view)
@@ -107,3 +108,10 @@ func _shoot_ad282(size: Vector2i) -> void:
 	control.test_canvas.hover = control.test_canvas.runner.actor.position + Vector2(160, 0)
 	await _shoot(tag + "_practice")
 	control.test_canvas.runner.actor.position = spawn
+	# AD-284: factor talking while the shop panel is open
+	control.test_canvas.hover = spawn + Vector2(120, 40)
+	control.test_canvas.shop_open = true
+	control.test_canvas.queue_redraw()
+	await _shoot(tag + "_shop_open")
+	control.test_canvas.shop_open = false
+	control.test_canvas.queue_redraw()
