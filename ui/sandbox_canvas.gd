@@ -62,6 +62,15 @@ static func resolve_layout(layout: Dictionary, view: Vector2) -> Array:
 			entries.append(_layout_entry(key, d, view))
 	for p in layout.get("props", []):
 		entries.append(_layout_entry(str(p.get("id", "")), p, view))
+	# AD-290: the desk rug sits on the floor above the practice mat (rug foot at the mat's top edge), clamped below the back wall rows.
+	var mat_top := INF
+	for e in entries:
+		if e["id"] == "practice_mat":
+			mat_top = (e["at"] as Vector2).y
+	for e in entries:
+		if e["id"] == "rug_desk" and mat_top != INF and Art.export_manifest().has(e["art"]):
+			var rh: float = float(Art.export_manifest()[e["art"]]["pivot"][1]) * 2.0
+			e["at"] = Vector2((e["at"] as Vector2).x, maxf(mat_top, 96.0 + rh + 2.0))
 	for e in entries:
 		if not Art.export_manifest().has(e["art"]):
 			continue

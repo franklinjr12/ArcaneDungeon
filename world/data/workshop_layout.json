@@ -24,7 +24,7 @@
     {"id": "shelf_a", "art": "ad_prp_wall_shelf_a", "x": 0.14, "py": 88, "decor": true},
     {"id": "shelf_b", "art": "ad_prp_wall_shelf_b", "x": 0.72, "py": 88, "decor": true},
     {"id": "mat_idol7", "art": "ad_prp_practice_mat", "x": 0.80, "y": 0.585, "decor": true, "layer": "floor"},
-    {"id": "rug_desk", "art": "ad_dec_rug_rune_desk", "x": 0.50, "y": 0.455, "decor": true, "layer": "floor"},
+    {"id": "rug_desk", "art": "ad_dec_rug_rune_desk", "x": 0.50, "y": 0.33, "decor": true, "layer": "floor"},
     {"id": "rug_factor", "art": "ad_dec_rug_trade", "x": 0.84, "y": 0.93, "decor": true, "layer": "floor"}
   ],
   "vignette": true
