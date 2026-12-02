@@ -126,7 +126,7 @@ const TEST_RANGE_SIZE := Vector2(916,650)
 class WorkshopBackdrop extends Control:
 	func _draw() -> void:
 		var layout: Dictionary = TestCanvas.workshop_layout()
-		Art.workshop_floor(self,size,str(layout.get("floor_asset","")))
+		Art.workshop_floor(self,size,TestCanvas.floor_stem(layout))
 		Art.workshop_wall(self,size,str(layout.get("wall_asset","")))
 		Art.workshop_border(self,size,str(layout.get("border_asset","ad_til_workshop_border")))
 const DESK_DOOR_RADIUS := 34.0
