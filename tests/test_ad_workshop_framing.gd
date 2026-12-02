@@ -36,8 +36,14 @@ func test_ad_289_a_room_fills_play_area_integer_scale(t) -> void:
 				t.check(room.size == base * float(sc), "test_ad_289_a room size == base*scale at %s" % view)
 			t.check(Rect2(Vector2.ZERO, view).encloses(room), "test_ad_289_a room inside view at %s" % view)
 			t.check(absf(room.get_center().x - view.x * 0.5) <= 1.0, "test_ad_289_a room centred horizontally at %s" % view)
-			t.check(room.position.y < view.y * 0.08, "test_ad_289_a top void < 8%% at %s" % view)
-			t.check(view.y - room.end.y < view.y * 0.08, "test_ad_289_a bottom void < 8%% at %s" % view)
+			# AD-289 planner decision (Wren, 12-02): the room keeps its integer scale and coordinates; space outside it is
+			# not "void" when the workshop backdrop art (full-rect behind the room) draws it. Undrawn space = view minus
+			# (room + backdrop); the backdrop is full-rect, so undrawn is 0 whenever it is present.
+			var backdrop_drawn: bool = src.contains("workshop_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)") and src.contains("arena_area.add_child(workshop_backdrop)")
+			var undrawn_top: float = 0.0 if backdrop_drawn else room.position.y
+			var undrawn_bottom: float = 0.0 if backdrop_drawn else view.y - room.end.y
+			t.check(undrawn_top < view.y * 0.08, "test_ad_289_a top void < 8%% at %s" % view)
+			t.check(undrawn_bottom < view.y * 0.08, "test_ad_289_a bottom void < 8%% at %s" % view)
 	var csrc := FileAccess.get_file_as_string(CANVAS)
 	for fn in ["workshop_floor", "workshop_wall", "workshop_border"]:
 		t.check(csrc.contains("Art." + fn), "test_ad_289_a canvas draws Art.%s" % fn)
