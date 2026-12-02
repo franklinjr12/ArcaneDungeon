@@ -19,6 +19,7 @@ var interact_key := "F"
 ## AD-276: debug labels are off by default and never drawn in release builds.
 var show_debug := false
 var shop_open := false
+var factor_frame := 0 ## AD-287 probe: last drawn factor frame index
 var _last_actor_at := Vector2.INF
 ## AD-277: workshop environment layout (data), cached.
 const WORKSHOP_LAYOUT_PATH := "res://world/data/workshop_layout.json"
@@ -30,6 +31,10 @@ static func practice_target_kind() -> String:
 
 static func factor_tag(open: bool) -> String:
 	return "talk" if open else "idle"
+
+## AD-287: the frame index within the factor tag that _draw shows at `tick` (same index export_prop_tag picks).
+static func factor_draw_index(open: bool, tick: int) -> int:
+	return Art.export_prop_tag_index("ad_npc_guild_factor", factor_tag(open), tick)
 
 static func workshop_layout() -> Dictionary:
 	if _workshop_layout.is_empty():
@@ -158,6 +163,8 @@ func _draw() -> void:
 			if desk_at != Vector2.INF:
 				Art.export_prop_tag(self,"ad_prp_sigil_desk","interact" if at_desk else "idle",desk_at,tick,true)
 		else:
+			if str(it["id"]) == "factor":
+				factor_frame = factor_draw_index(shop_open, tick)
 			Art.export_prop_tag(self,str(it["art"]),factor_tag(shop_open) if str(it["id"]) == "factor" else "",it["at"],tick,bool(it["glow"]))
 	if door_at != Vector2.INF:
 		Art.export_prop(self,str(layout.get("exit",{}).get("art","")),door_at,tick)
