@@ -1,8 +1,8 @@
 extends SceneTree
 ## AD-277/AD-282/AD-284 workshop capture (developer capture, not a test: needs a display). run ALONE with
 ##   xvfb-run -a /usr/local/bin/godot --path . --script res://tests/capture_ad_workshop.gd -- <dir outside the repo>
-## Writes ad284_<w>x<h>_{overview,desk,practice,shop_open}.png per size (1280x720, 1920x1080) into the given directory
-## (AD-284 idols + factor talk; AD-286 retake: overview is the only spawn frame, shop_open is taken at the desk; use /workspace/tmp/capt/AD-286).
+## Writes ad287_<w>x<h>_{overview,desk,practice,shop_open}.png per size (1280x720, 1920x1080) into the given directory
+## (AD-284 idols + factor talk; AD-287 render-path fix, shop_open on a talk frame that differs from idle; AD-286 retake: overview is the only spawn frame, shop_open is taken at the desk; use /workspace/tmp/capt/AD-287).
 ## AD-286 also writes full_frame_<w>x<h>_workshop.png (normal play, no debug) for the visual audit.
 ## (default user://ad277). Never commit captures; the Drive upload is manual.
 const SETTLE_FRAMES := 4
@@ -77,7 +77,7 @@ func _run() -> void:
 
 ## AD-282/AD-284: overview (mage at spawn), desk (inside the Sigil Desk interact zone), practice (left end of the mat).
 func _shoot_ad282(size: Vector2i) -> void:
-	var tag := "ad284_%dx%d" % [size.x, size.y]
+	var tag := "ad287_%dx%d" % [size.x, size.y]
 	var view: Vector2 = control.test_canvas.size
 	var canvas_script = load("res://ui/sandbox_canvas.gd")
 	var items: Array = canvas_script.resolve_layout(canvas_script.workshop_layout(), view)
@@ -114,7 +114,8 @@ func _shoot_ad282(size: Vector2i) -> void:
 	control.test_canvas.hover = control.test_canvas.runner.actor.position + Vector2(0, 120)
 	# AD-286: the clock is frozen while physics is off, so the talk loop stays on whichever frame tick 0 gives.
 	# Advance only the clock tick (no game logic) until the talk tag is on index 1 (sprite frame 5, the open mouth).
-	# Note: even on that frame the factor pixels did not change in the AD-286 captures; see the task Notes.
+	# AD-287: the render path is correct (factor drawn once via the tagged path, atlas talk frames differ from idle), so
+	# the AD-286 identical pixels came from the frozen clock; this frame is a talk frame that differs from idle.
 	var art = load("res://ui/pixel_art_renderer.gd")
 	var clk = control.test_canvas.runner.clock
 	for guard in 480:

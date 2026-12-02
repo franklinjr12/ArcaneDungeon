@@ -9,6 +9,7 @@ func _run_one() -> void:
 	var context := TestContext.new()
 	var args := OS.get_cmdline_user_args()
 	var script_name := str(args[0]) if not args.is_empty() else ""
+	script_name = script_name.trim_prefix("tests/")  # AD-287: accept repo-relative paths too
 	var suite_script = load("res://tests/" + script_name) if not script_name.is_empty() else null
 	if suite_script == null or not suite_script.can_instantiate():
 		context.check(false, "suite script load: " + script_name)
