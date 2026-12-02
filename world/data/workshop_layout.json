@@ -1,10 +1,12 @@
 {
   "floor_asset": "ad_til_guild_workshop",
+  "floor_variant": "calm",
+  "floor_variant_asset": "ad_til_workshop_floor_calm",
   "wall_asset": "ad_til_guild_workshop",
   "border_asset": "ad_til_workshop_border",
   "practice_area": {"x": 0.32, "y": 0.28, "w": 0.56, "h": 0.46},
   "merchant": {"art": "ad_prp_guild_stall", "x": 0.90, "y": 0.93},
-  "exit": {"art": "ad_prp_workshop_exit"},
+  "exit": {"art": "ad_prp_workshop_door_side", "wall": "east"},
   "sigil_desk": {"art": "ad_prp_sigil_desk", "x": 0.50, "y": 0.27, "rune_circle": true},
   "practice_mat": {"art": "ad_prp_practice_mat", "x": 0.285, "y": 0.33, "tiles": 4, "decor": true, "layer": "floor"},
   "factor": {"art": "ad_npc_guild_factor", "x": 0.78, "y": 0.93, "decor": true},
@@ -17,11 +19,13 @@
     {"id": "lamp_a", "art": "ad_prp_rune_lamp", "x": 0.44, "y": 0.265, "decor": true, "glow": true},
     {"id": "lamp_b", "art": "ad_prp_rune_lamp", "x": 0.56, "y": 0.265, "decor": true, "glow": true},
     {"id": "crate_a", "art": "ad_prp_crate_cluster", "x": 0.08, "y": 0.93, "decor": true},
-    {"id": "crate_b", "art": "ad_prp_crate_cluster", "x": 0.915, "y": 0.72, "decor": true},
+    {"id": "crate_b", "art": "ad_prp_crate_cluster", "x": 0.915, "y": 0.72, "decor": true, "flip": true},
     {"id": "notice_board", "art": "ad_prp_notice_board", "x": 0.28, "py": 98, "decor": true},
     {"id": "shelf_a", "art": "ad_prp_wall_shelf_a", "x": 0.14, "py": 88, "decor": true},
     {"id": "shelf_b", "art": "ad_prp_wall_shelf_b", "x": 0.72, "py": 88, "decor": true},
-    {"id": "rug_factor", "art": "ad_prp_rug_workshop", "x": 0.78, "y": 0.95, "decor": true, "layer": "floor"}
+    {"id": "mat_idol7", "art": "ad_prp_practice_mat", "x": 0.80, "y": 0.585, "decor": true, "layer": "floor"},
+    {"id": "rug_desk", "art": "ad_dec_rug_rune_desk", "x": 0.50, "y": 0.455, "decor": true, "layer": "floor"},
+    {"id": "rug_factor", "art": "ad_dec_rug_trade", "x": 0.84, "y": 0.93, "decor": true, "layer": "floor"}
   ],
   "vignette": true
 }
