@@ -34,6 +34,18 @@ func _shoot(name: String) -> void:
 	if err != OK:
 		failed = true
 
+## AD-289: also write the same normal-play frame as ad289_<w>x<h>_<view> and full_frame_<w>x<h>_<view>.
+func _shoot_289(size: Vector2i, view: String, old_name: String = "") -> void:
+	var tag := "%dx%d_%s" % [size.x, size.y, view]
+	await _shoot("ad289_" + tag)
+	var img := root.get_texture().get_image()
+	var err := img.save_png(_path("full_frame_" + tag))
+	print("CAPTURE ", _path("full_frame_" + tag), " ", "ok" if err == OK else "ERR %d" % err)
+	if err != OK:
+		failed = true
+	if old_name != "":
+		img.save_png(_path(old_name))
+
 func _to_workshop() -> bool:
 	for guard in 80:
 		if flow.state == "fighting":
@@ -83,7 +95,7 @@ func _shoot_ad282(size: Vector2i) -> void:
 	var items: Array = canvas_script.resolve_layout(canvas_script.workshop_layout(), view)
 	var spawn: Vector2 = control.test_canvas.runner.actor.position
 	control.test_canvas.hover = spawn + Vector2(120, 40)
-	await _shoot(tag + "_overview")
+	await _shoot_289(size, "overview", tag + "_overview")
 	for it in items:
 		if str(it["id"]) == "sigil_desk":
 			var z: Rect2 = it["zone"]
@@ -99,13 +111,17 @@ func _shoot_ad282(size: Vector2i) -> void:
 		if str(it["id"]) == "sigil_desk":
 			control.test_canvas.runner.actor.position = (it["zone"] as Rect2).get_center()
 	control.test_canvas.hover = control.test_canvas.runner.actor.position + Vector2(0, 120)
-	await _shoot(tag + "_desk")
+	if not control.workshop_panel_open:
+		control.toggle_workshop_panel()
+	await _shoot_289(size, "desk", tag + "_desk")
+	if control.workshop_panel_open:
+		control.toggle_workshop_panel()
 	for it in items:
 		if str(it["id"]) == "practice_mat":
 			var r2: Rect2 = it["rect"]
 			control.test_canvas.runner.actor.position = Vector2(r2.position.x - 24.0, r2.get_center().y)
 	control.test_canvas.hover = control.test_canvas.runner.actor.position + Vector2(160, 0)
-	await _shoot(tag + "_practice")
+	await _shoot_289(size, "practice", tag + "_practice")
 	control.test_canvas.runner.actor.position = spawn
 	# AD-284/AD-286: factor talking while the shop panel is open, with the actor at the Sigil Desk
 	for it in items:
@@ -124,7 +140,7 @@ func _shoot_ad282(size: Vector2i) -> void:
 		clk.step_once()
 	control.test_canvas.shop_open = true
 	control.test_canvas.queue_redraw()
-	await _shoot(tag + "_shop_open")
+	await _shoot_289(size, "shop_open", tag + "_shop_open")
 	control.test_canvas.shop_open = false
 	control.test_canvas.runner.actor.position = spawn
 	control.test_canvas.queue_redraw()

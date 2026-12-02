@@ -1538,6 +1538,9 @@ func _update_labels() -> void:
 	if editor_open: # the docked editor owns the top-right; toasts must not cover its heading
 		tip_panel.visible = false
 		notice_panel.visible = false
+	# AD-289: in the workshop the room title shares the banner strip; a toast replaces it instead of overlapping it
+	if flow != null and flow.mode == "workshop" and objective_panel != null and not (arena_canvas != null and arena_canvas.visible):
+		objective_panel.modulate.a = 0.0 if (tip_panel.visible or notice_panel.visible) else 1.0
 
 ## Compact top-left objective: room display name + goal for the current state, then the coin count.
 func _update_objective() -> void:
