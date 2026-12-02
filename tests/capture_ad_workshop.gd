@@ -91,7 +91,8 @@ func _factor_screen_rect(view: Vector2) -> Rect2:
 	var m: Dictionary = art.export_manifest()[STEM]
 	var pv := Vector2(float(m["pivot"][0]), float(m["pivot"][1]))
 	var canvas_rect := Rect2(Vector2(it["at"]) - pv * 2.0, Vector2(float(m["canvas"][0]), float(m["canvas"][1])) * 2.0)
-	var xf: Transform2D = control.test_canvas.get_global_transform_with_canvas()
+	# canvas -> viewport (global transform) -> window pixels (the viewport's stretch transform, which scales at 1920x1080)
+	var xf: Transform2D = control.get_viewport().get_final_transform() * control.test_canvas.get_global_transform_with_canvas()
 	var p0: Vector2 = xf * canvas_rect.position
 	var p1: Vector2 = xf * canvas_rect.end
 	return Rect2(p0, p1 - p0)
@@ -166,6 +167,14 @@ func _run() -> void:
 		print("CAPTURE FAILED: could not reach the first workshop")
 		quit(1)
 		return
+	# AD-291: the game rebuilds the run panel on the state change (builds the shop content and the open-merchant button).
+	# The workshop auto-opens the merchant once; close it so the overview/desk/practice shots are the spawn state.
+	control._redraw_panel()
+	await process_frame
+	if control.shop_open:
+		control._set_shop_open(false)
+	control._redraw_panel()
+	await process_frame
 	for size in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
 		root.size = size
 		await process_frame
@@ -214,6 +223,7 @@ func _shoot_sizes(size: Vector2i) -> void:
 	control.test_canvas.hover = fat + Vector2(-40.0, -10.0)
 	if not control.workshop_panel_open:
 		control.toggle_workshop_panel()
+	await process_frame
 	var btn = control.shop_reopen_button
 	if btn != null and is_instance_valid(btn):
 		btn.pressed.emit()

@@ -27,6 +27,7 @@ func run(t) -> void:
 	test_ad_287_c_drawn_index_advances_while_talking(t)
 	test_ad_287_d_atlas_talk_vs_idle_diff_measured(t)
 	test_ad_291_a0_factor_talk_tag_differs_from_idle(t)
+	test_ad_291_b_capture_opens_shop_through_player_path(t)
 
 func _csv_value(key: String) -> String:
 	for line in FileAccess.get_file_as_string("res://i18n/strings_en.csv").split("\n"):
@@ -513,3 +514,13 @@ func test_ad_291_a0_factor_talk_tag_differs_from_idle(t) -> void:
 			weakest = pct
 			weakest_frame = ti
 	t.check(weakest > 2.0, "AD-291a0 every talk frame differs from idle by > 2%% (weakest frame %d: %.2f%%)" % [weakest_frame, weakest])
+
+## AD-291 b: the shop_open capture opens the shop through the run panel path (not the canvas flag), waits for the
+## shop overlay before the shot, and writes the factor draw-state sidecar and the 4x factor crops.
+func test_ad_291_b_capture_opens_shop_through_player_path(t) -> void:
+	var src := FileAccess.get_file_as_string("res://tests/capture_ad_workshop.gd")
+	t.check(not src.contains("test_canvas.shop_open = true"), "AD-291b capture does not set the canvas shop flag directly")
+	t.check(src.contains("control.shop_overlay.visible"), "AD-291b capture waits for the shop overlay to be visible")
+	t.check(src.contains("control._redraw_panel()"), "AD-291b capture rebuilds the run panel as the game does on state change")
+	t.check(src.contains("_write_json(name, state)"), "AD-291b capture writes the factor draw-state sidecar per shot")
+	t.check(src.contains("_save_factor_crop(") and src.contains("_talk_%d_x4") and src.contains("_idle_%d_x4"), "AD-291b capture writes idle and talk 4x factor crops")
