@@ -43,7 +43,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 DRIVE = Path.home() / "Google Drive/Games/ArcaneDungeon/Art/Tasks"
 FALLBACK = Path("/workspace/art/arcane_dungeon")
-CATS = {"chr", "enm", "bos", "npc", "por", "til", "prp", "ui", "fnt", "vfx", "ico"}
+CATS = {"chr", "enm", "bos", "npc", "por", "til", "prp", "ui", "fnt", "vfx", "ico", "dec", "fx"}
 
 
 # stems whose prefix is not a category and that have no card: {stem: {id, category}}
@@ -59,7 +59,7 @@ ARTIFACT_ROW = "AD-115"
 ARTIFACT_FILES = ["ad_ico_artifacts_atlas_16.png", "ad_ico_artifacts_atlas_16_glow.png", "ad_ico_artifacts_atlas_32_icon.png",
                   "ad_ico_artifacts_atlas_32_icon_glow.png", "ad_ico_artifacts_atlas_32_card.png", "ad_ico_artifacts_index.json"]
 # AD-100 arena level variants are pngs only; the r3 copies in AD-099 are authoritative
-FLAT_ROWS = {"AD-281"}
+FLAT_ROWS = {"AD-281", "AD-288"}
 SIDE_PNGS = [("AD-100", "AD-099", "arena", "ad_til_archivist_arena_lvl_")]
 
 

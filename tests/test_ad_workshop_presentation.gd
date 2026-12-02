@@ -125,7 +125,7 @@ func test_ad_277_b_props_have_art_and_data_layout(t) -> void:
 	t.check(not l.is_empty(), "AD-277b layout loads from data")
 	t.check(FileAccess.file_exists(LAYOUT), "AD-277b workshop_layout.json exists")
 	t.equal(str(l.get("merchant", {}).get("art", "")), "ad_prp_guild_stall", "AD-277b merchant art")
-	t.equal(str(l.get("exit", {}).get("art", "")), "ad_prp_workshop_exit", "AD-277b exit art")
+	t.equal(str(l.get("exit", {}).get("art", "")), "ad_prp_workshop_door_side", "AD-277b exit art (AD-290: side-wall door)")
 	var props: Array = l.get("props", [])
 	t.check(props.size() >= 3 and props.size() <= 12, "AD-277b 3 to 12 dressing props (got %d)" % props.size())
 	_asset_ok(t, str(l.get("merchant", {}).get("art", "")), "merchant")
@@ -236,7 +236,7 @@ func test_ad_282_a_no_void_wire_or_raw_labels(t) -> void:
 	var ids := {}
 	for p in l.get("props", []):
 		ids[str(p.get("art", ""))] = true
-	for k in ["ad_prp_rune_lamp", "ad_prp_crate_cluster", "ad_prp_notice_board", "ad_prp_wall_shelf_a", "ad_prp_wall_shelf_b", "ad_prp_rug_workshop"]:
+	for k in ["ad_prp_rune_lamp", "ad_prp_crate_cluster", "ad_prp_notice_board", "ad_prp_wall_shelf_a", "ad_prp_wall_shelf_b", "ad_dec_rug_trade"]:
 		t.check(ids.has(k), "AD-282a layout props use %s" % k)
 
 func test_ad_282_b_props_never_block(t) -> void:

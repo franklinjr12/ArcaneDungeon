@@ -414,6 +414,111 @@
     }
    }
   },
+  "ad_dec_mat_practice7": {
+   "canvas": [
+    160,
+    48
+   ],
+   "category": "dec",
+   "id": "AD-288-ad_dec_mat_practice7",
+   "json": "res://art/export/dec/ad_dec_mat_practice7.json",
+   "pivot": [
+    0,
+    47
+   ],
+   "png": "res://art/export/dec/ad_dec_mat_practice7.png",
+   "row": "AD-288",
+   "slices": {
+    "idol_row": {
+     "h": 1,
+     "w": 121,
+     "x": 13,
+     "y": 24
+    },
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 0,
+     "y": 47
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      100
+     ],
+     "to": 0
+    }
+   }
+  },
+  "ad_dec_rug_rune_desk": {
+   "canvas": [
+    96,
+    96
+   ],
+   "category": "dec",
+   "id": "AD-288-ad_dec_rug_rune_desk",
+   "json": "res://art/export/dec/ad_dec_rug_rune_desk.json",
+   "pivot": [
+    48,
+    95
+   ],
+   "png": "res://art/export/dec/ad_dec_rug_rune_desk.png",
+   "row": "AD-288",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 48,
+     "y": 95
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      100
+     ],
+     "to": 0
+    }
+   }
+  },
+  "ad_dec_rug_trade": {
+   "canvas": [
+    112,
+    64
+   ],
+   "category": "dec",
+   "id": "AD-288-ad_dec_rug_trade",
+   "json": "res://art/export/dec/ad_dec_rug_trade.json",
+   "pivot": [
+    56,
+    63
+   ],
+   "png": "res://art/export/dec/ad_dec_rug_trade.png",
+   "row": "AD-288",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 56,
+     "y": 63
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      100
+     ],
+     "to": 0
+    }
+   }
+  },
   "ad_enm_ash_censer": {
    "canvas": [
     32,
@@ -1892,6 +1997,105 @@
       150
      ],
      "to": 3
+    }
+   }
+  },
+  "ad_fx_contact_shadow_1t": {
+   "canvas": [
+    16,
+    16
+   ],
+   "category": "fx",
+   "id": "AD-288-ad_fx_contact_shadow_1t",
+   "json": "res://art/export/fx/ad_fx_contact_shadow_1t.json",
+   "pivot": [
+    8,
+    11
+   ],
+   "png": "res://art/export/fx/ad_fx_contact_shadow_1t.png",
+   "row": "AD-288",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 8,
+     "y": 11
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      100
+     ],
+     "to": 0
+    }
+   }
+  },
+  "ad_fx_contact_shadow_2t": {
+   "canvas": [
+    32,
+    16
+   ],
+   "category": "fx",
+   "id": "AD-288-ad_fx_contact_shadow_2t",
+   "json": "res://art/export/fx/ad_fx_contact_shadow_2t.json",
+   "pivot": [
+    16,
+    10
+   ],
+   "png": "res://art/export/fx/ad_fx_contact_shadow_2t.png",
+   "row": "AD-288",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 16,
+     "y": 10
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      100
+     ],
+     "to": 0
+    }
+   }
+  },
+  "ad_fx_contact_shadow_3t": {
+   "canvas": [
+    48,
+    16
+   ],
+   "category": "fx",
+   "id": "AD-288-ad_fx_contact_shadow_3t",
+   "json": "res://art/export/fx/ad_fx_contact_shadow_3t.json",
+   "pivot": [
+    24,
+    9
+   ],
+   "png": "res://art/export/fx/ad_fx_contact_shadow_3t.png",
+   "row": "AD-288",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 24,
+     "y": 9
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      100
+     ],
+     "to": 0
     }
    }
   },
@@ -6346,6 +6550,81 @@
     }
    }
   },
+  "ad_prp_workshop_door_side": {
+   "canvas": [
+    32,
+    48
+   ],
+   "category": "prp",
+   "id": "AD-288-ad_prp_workshop_door_side",
+   "json": "res://art/export/prp/ad_prp_workshop_door_side.json",
+   "pivot": [
+    24,
+    47
+   ],
+   "png": "res://art/export/prp/ad_prp_workshop_door_side.png",
+   "row": "AD-288",
+   "slices": {
+    "exit_trigger": {
+     "h": 32,
+     "w": 15,
+     "x": 17,
+     "y": 8
+    },
+    "interact_zone": {
+     "h": 32,
+     "w": 20,
+     "x": 0,
+     "y": 8
+    },
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 24,
+     "y": 47
+    },
+    "wall_column_east": {
+     "h": 48,
+     "w": 16,
+     "x": 16,
+     "y": 0
+    }
+   },
+   "tags": {
+    "east_closed": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      100
+     ],
+     "to": 0
+    },
+    "east_open": {
+     "frames": 1,
+     "from": 1,
+     "ms": [
+      100
+     ],
+     "to": 1
+    },
+    "west_closed": {
+     "frames": 1,
+     "from": 2,
+     "ms": [
+      100
+     ],
+     "to": 2
+    },
+    "west_open": {
+     "frames": 1,
+     "from": 3,
+     "ms": [
+      100
+     ],
+     "to": 3
+    }
+   }
+  },
   "ad_prp_workshop_exit": {
    "canvas": [
     32,
@@ -7561,6 +7840,43 @@
       1000
      ],
      "to": 9
+    }
+   }
+  },
+  "ad_til_workshop_floor_calm": {
+   "canvas": [
+    16,
+    16
+   ],
+   "category": "til",
+   "id": "AD-288-ad_til_workshop_floor_calm",
+   "json": "res://art/export/til/ad_til_workshop_floor_calm.json",
+   "pivot": [
+    0,
+    0
+   ],
+   "png": "res://art/export/til/ad_til_workshop_floor_calm.png",
+   "row": "AD-288",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 0,
+     "y": 0
+    }
+   },
+   "tags": {
+    "floor": {
+     "frames": 5,
+     "from": 0,
+     "ms": [
+      100,
+      100,
+      100,
+      100,
+      100
+     ],
+     "to": 4
     }
    }
   },
@@ -11222,7 +11538,8 @@
   "AD-247",
   "AD-248",
   "AD-262",
-  "AD-281"
+  "AD-281",
+  "AD-288"
  ],
  "version": 1
 }

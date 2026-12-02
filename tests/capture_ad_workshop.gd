@@ -1,7 +1,7 @@
 extends SceneTree
 ## AD-277/AD-282/AD-284 workshop capture (developer capture, not a test: needs a display). run ALONE with
 ##   xvfb-run -a /usr/local/bin/godot --path . --script res://tests/capture_ad_workshop.gd -- <dir outside the repo>
-## Writes ad287_<w>x<h>_{overview,desk,practice,shop_open}.png per size (1280x720, 1920x1080) into the given directory
+## AD-290: names are ad290_<w>x<h>_... Writes ad287_<w>x<h>_{overview,desk,practice,shop_open}.png per size (1280x720, 1920x1080) into the given directory
 ## (AD-284 idols + factor talk; AD-287 render-path fix, shop_open on a talk frame that differs from idle; AD-286 retake: overview is the only spawn frame, shop_open is taken at the desk; use /workspace/tmp/capt/AD-287).
 ## AD-286 also writes full_frame_<w>x<h>_workshop.png (normal play, no debug) for the visual audit.
 ## (default user://ad277). Never commit captures; the Drive upload is manual.
@@ -34,10 +34,10 @@ func _shoot(name: String) -> void:
 	if err != OK:
 		failed = true
 
-## AD-289: also write the same normal-play frame as ad289_<w>x<h>_<view> and full_frame_<w>x<h>_<view>.
+## AD-289: also write the same normal-play frame as ad290_<w>x<h>_<view> and full_frame_<w>x<h>_<view>.
 func _shoot_289(size: Vector2i, view: String, old_name: String = "") -> void:
 	var tag := "%dx%d_%s" % [size.x, size.y, view]
-	await _shoot("ad289_" + tag)
+	await _shoot("ad290_" + tag)
 	var img := root.get_texture().get_image()
 	var err := img.save_png(_path("full_frame_" + tag))
 	print("CAPTURE ", _path("full_frame_" + tag), " ", "ok" if err == OK else "ERR %d" % err)
@@ -89,7 +89,7 @@ func _run() -> void:
 
 ## AD-282/AD-284: overview (mage at spawn), desk (inside the Sigil Desk interact zone), practice (left end of the mat).
 func _shoot_ad282(size: Vector2i) -> void:
-	var tag := "ad287_%dx%d" % [size.x, size.y]
+	var tag := "ad290_%dx%d" % [size.x, size.y]
 	var view: Vector2 = control.test_canvas.size
 	var canvas_script = load("res://ui/sandbox_canvas.gd")
 	var items: Array = canvas_script.resolve_layout(canvas_script.workshop_layout(), view)

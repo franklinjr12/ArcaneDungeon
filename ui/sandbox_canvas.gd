@@ -62,6 +62,15 @@ static func resolve_layout(layout: Dictionary, view: Vector2) -> Array:
 			entries.append(_layout_entry(key, d, view))
 	for p in layout.get("props", []):
 		entries.append(_layout_entry(str(p.get("id", "")), p, view))
+	# AD-290: the desk rug sits on the floor above the practice mat (rug foot at the mat's top edge), clamped below the back wall rows.
+	var mat_top := INF
+	for e in entries:
+		if e["id"] == "practice_mat":
+			mat_top = (e["at"] as Vector2).y
+	for e in entries:
+		if e["id"] == "rug_desk" and mat_top != INF and Art.export_manifest().has(e["art"]):
+			var rh: float = float(Art.export_manifest()[e["art"]]["pivot"][1]) * 2.0
+			e["at"] = Vector2((e["at"] as Vector2).x, maxf(mat_top, 96.0 + rh + 2.0))
 	for e in entries:
 		if not Art.export_manifest().has(e["art"]):
 			continue
@@ -83,7 +92,94 @@ static func _layout_entry(id: String, d: Dictionary, view: Vector2) -> Dictionar
 	var y: float = float(d["py"]) if d.has("py") else float(d.get("y", 0)) * view.y
 	return {"id": id, "art": str(d.get("art", "")), "at": Vector2(float(d.get("x", 0)) * view.x, y),
 		"decor": bool(d.get("decor", false)), "layer": str(d.get("layer", "")), "glow": bool(d.get("glow", false)),
-		"tiles": int(d.get("tiles", 4))}
+		"tiles": int(d.get("tiles", 4)), "flip": bool(d.get("flip", false))}
+
+## AD-290: the floor tile asset: the calm variant (AD-288) when the layout selects it, else floor_asset.
+static func floor_stem(layout: Dictionary) -> String:
+	var v := str(layout.get("floor_variant_asset", ""))
+	if str(layout.get("floor_variant", "")) == "calm" and v != "" and Art.export_manifest().has(v):
+		return v
+	return str(layout.get("floor_asset", ""))
+
+const SHADOW_1T := "ad_fx_contact_shadow_1t"
+const SHADOW_2T := "ad_fx_contact_shadow_2t"
+const SHADOW_3T := "ad_fx_contact_shadow_3t"
+
+## AD-290: contact shadows [{id, kind, art, at, rect}] under the idols (feet = position + FEET_DY), furniture, crates, stall and NPCs.
+static func contact_shadows(layout: Dictionary, view: Vector2, idol_positions: Array) -> Array:
+	var out: Array = []
+	var by_kind := {"sigil_desk": ["furniture", SHADOW_3T], "merchant": ["stall", SHADOW_3T], "factor": ["npc", SHADOW_1T],
+		"lamp_a": ["furniture", SHADOW_1T], "lamp_b": ["furniture", SHADOW_1T], "crate_a": ["crate", SHADOW_2T], "crate_b": ["crate", SHADOW_2T]}
+	for it in resolve_layout(layout, view):
+		var id := str(it["id"])
+		if by_kind.has(id) and Art.export_manifest().has(str(by_kind[id][1])):
+			out.append(_shadow(id, str(by_kind[id][0]), str(by_kind[id][1]), it["at"]))
+	for i in idol_positions.size():
+		out.append(_shadow("idol_%d" % (i + 1), "idol", SHADOW_1T, (idol_positions[i] as Vector2) + Vector2(0, FEET_DY)))
+	return out
+
+static func _shadow(id: String, kind: String, art: String, at: Vector2) -> Dictionary:
+	return {"id": id, "kind": kind, "art": art, "at": at, "rect": Art.export_prop_rect(art, at)}
+
+## AD-290: name plate rects [{id, text, rect}] for the layout's plates, nudged deterministically (nearest offset on an 8 px grid,
+## up first, then left, then right) until clear of lamps, props, NPC/stall bodies, the door, idol heads and earlier plates.
+static func plate_rects(layout: Dictionary, view: Vector2, door_open: bool, idols: Array = []) -> Array:
+	var items := resolve_layout(layout, view)
+	var by_id := {}
+	var obstacles: Array = []
+	for it in items:
+		by_id[str(it["id"])] = it
+		if str(it["layer"]) != "floor":
+			obstacles.append((it["rect"] as Rect2))
+	for p in idols:
+		obstacles.append(Rect2((p as Vector2) + Vector2(-16, -48), Vector2(32, 36)))
+	var out: Array = []
+	for np in layout.get("name_plates", []):
+		var id := str(np.get("for", ""))
+		if not by_id.has(id):
+			continue
+		var key := str(np.get("text_key", ""))
+		if id == "exit" and not door_open and np.has("text_key_locked"):
+			key = str(np["text_key_locked"])
+		var text := TranslationServer.translate(key)
+		var size := Vector2(float(Art.bitmap_text_width(text) + 10), 15.0) * 2.0
+		var top := 46.0 if id == "factor" else 60.0
+		var anchor: Vector2 = (by_id[id]["at"] as Vector2) + Vector2(0, -top)
+		var lo := 36.0 + size.x * 0.5
+		var best := Rect2()
+		var found := false
+		for step in range(0, 40):
+			for off in _plate_offsets(step):
+				var cx := clampf(anchor.x + off.x, lo, maxf(lo, view.x - lo))
+				var r := Rect2(Vector2(cx - size.x * 0.5, anchor.y + off.y - 4.0 - size.y).round(), size)
+				if r.position.y < 34.0 or r.end.y > view.y - 34.0:
+					continue
+				var clear := true
+				for o in obstacles:
+					if r.intersects(o):
+						clear = false
+						break
+				if clear:
+					best = r
+					found = true
+					break
+			if found:
+				break
+		if not found:
+			best = Rect2(Vector2(clampf(anchor.x, lo, maxf(lo, view.x - lo)) - size.x * 0.5, anchor.y - 4.0 - size.y).round(), size)
+		out.append({"id": id, "text": text, "rect": best})
+		obstacles.append(best)
+	return out
+
+## Grid offsets at L1 distance `step`*8, up (negative y) before down, left before right.
+static func _plate_offsets(step: int) -> Array:
+	var out: Array = []
+	for ay in range(-step, 1):
+		var ax := step - absi(ay)
+		out.append(Vector2(-ax * 8.0, ay * 8.0))
+		if ax != 0:
+			out.append(Vector2(ax * 8.0, ay * 8.0))
+	return out
 
 ## The Sigil Desk interact_zone slice (pivot-relative, 2x) at foot point `at`.
 static func desk_zone(at: Vector2) -> Rect2:
@@ -136,7 +232,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	var layout := workshop_layout()
-	Art.workshop_floor(self,size,str(layout.get("floor_asset","")))
+	Art.workshop_floor(self,size,floor_stem(layout))
 	Art.workshop_wall(self,size,str(layout.get("wall_asset","")))
 	Art.workshop_border(self,size,str(layout.get("border_asset","ad_til_workshop_border")))
 	var ready: bool = runner != null and runner.initialized
@@ -152,6 +248,8 @@ func _draw() -> void:
 			desk_at = it["at"]
 	if desk_at != Vector2.INF and bool(layout.get("sigil_desk",{}).get("rune_circle",false)):
 		_rune_circle(desk_at+Vector2(0,8))
+	# AD-290: contact shadows under furniture, crates, stall and NPCs sit on the decals, under the upright props.
+	_draw_shadows(contact_shadows(layout,size,[]),"",tick)
 	var upright: Array = []
 	for it in items:
 		if str(it["layer"]) != "floor" and str(it["id"]) not in ["exit","sigil_desk"]:
@@ -165,7 +263,12 @@ func _draw() -> void:
 		else:
 			if str(it["id"]) == "factor":
 				factor_frame = factor_draw_index(shop_open, tick)
-			Art.export_prop_tag(self,str(it["art"]),factor_tag(shop_open) if str(it["id"]) == "factor" else "",it["at"],tick,bool(it["glow"]))
+			var flip: bool = bool(it.get("flip",false))
+			if flip: # AD-290: mirrored crate cluster (pivot x is the art centre, so mirroring about the foot point is exact)
+				draw_set_transform(Vector2(it["at"].x,0),0,Vector2(-1,1))
+			Art.export_prop_tag(self,str(it["art"]),factor_tag(shop_open) if str(it["id"]) == "factor" else "",Vector2(0,it["at"].y) if flip else it["at"],tick,bool(it["glow"]))
+			if flip:
+				draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	if door_at != Vector2.INF:
 		Art.export_prop(self,str(layout.get("exit",{}).get("art","")),door_at,tick)
 	if not ready:
@@ -186,17 +289,21 @@ func _draw() -> void:
 		Art.shrine_object(self,str(obj["art_key"]),obj["position"],tick,state,age)
 	if shrine_prompt != "" and shrine_prompt_at != Vector2.INF:
 		Art.name_plate(self,shrine_prompt_at+Vector2(0,-52),shrine_prompt,"active",size.x)
-	var moving: bool = _last_actor_at != Vector2.INF and runner.actor.position.distance_to(_last_actor_at) > 0.5
-	_last_actor_at = runner.actor.position
-	var casting: bool = (runner.active.size()>0 or runner.is_channelling()) and tick%14<5
-	var anim := mage_anim(hover,runner.actor.position,tick,moving,casting)
-	Art.entity(self,"mage",runner.actor.position,tick,Vector2.ZERO,casting,false,false,Color.WHITE,anim)
 	var dummies: Array = []
 	for t in runner.targets.all():
 		if t.id != runner.actor.id:
 			dummies.append(t)
 	dummies.sort_custom(func(l,r): return l.id < r.id)
 	_practice_mats(dummies,layout)
+	var idol_ps: Array = []
+	for t in dummies:
+		idol_ps.append(t.position)
+	_draw_shadows(contact_shadows(layout,size,idol_ps),"idol",tick)
+	var moving: bool = _last_actor_at != Vector2.INF and runner.actor.position.distance_to(_last_actor_at) > 0.5
+	_last_actor_at = runner.actor.position
+	var casting: bool = (runner.active.size()>0 or runner.is_channelling()) and tick%14<5
+	var anim := mage_anim(hover,runner.actor.position,tick,moving,casting)
+	Art.entity(self,"mage",runner.actor.position,tick,Vector2.ZERO,casting,false,false,Color.WHITE,anim)
 	for i in dummies.size():
 		var t = dummies[i]
 		var struck := false
@@ -236,9 +343,18 @@ func _draw() -> void:
 			# Reaction visuals carry no radius; fall back to a small impact.
 			var d := clampf(float(v.get("radius",20.0))*2,32,105)
 			Art.effect(self,"impact",v["position"],tick,Vector2(d,d),fade)
-	_name_plates(layout,items,at_desk)
+	var heads: Array = []
+	for t in dummies:
+		heads.append(t.position)
+	_name_plates(layout,at_desk,heads)
 	if bool(layout.get("vignette",false)):
 		Art.draw_ruins_vignette(self,size,0)
+
+## AD-290: draws the contact shadows of `kind` ("" = every kind except idols; idols are drawn after the mats).
+func _draw_shadows(shadows: Array, kind: String, tick: int) -> void:
+	for s in shadows:
+		if (kind == "" and str(s["kind"]) != "idol") or (kind != "" and str(s["kind"]) == kind):
+			Art.export_prop(self,str(s["art"]),s["at"],tick)
 
 ## Dummy feet are ~10 px below the target position; the number post stands 12 art px below the feet.
 const FEET_DY := 10.0
@@ -268,29 +384,14 @@ func _practice_mats(dummies: Array, layout: Dictionary) -> void:
 		xs.sort()
 		Art.practice_mat(self,Vector2(float(xs[0])-26.0,float(key)+FEET_DY-24.0),xs)
 
-## AD-282: in-world name plates from the layout (Sigil Desk, Exit, factor) instead of floating labels.
-func _name_plates(layout: Dictionary, items: Array, at_desk: bool) -> void:
-	var by_id := {}
-	for it in items:
-		by_id[str(it["id"])] = it
-	for np in layout.get("name_plates",[]):
-		var id := str(np.get("for",""))
-		var at := Vector2.INF
-		var top := 60.0
-		if id == "exit":
-			if door_at == Vector2.INF:
-				continue
-			at = door_at
-		elif by_id.has(id):
-			at = by_id[id]["at"]
-			if id == "factor":
-				top = 46.0
-		if at == Vector2.INF:
+## AD-282/AD-290: in-world name plates from the layout (Sigil Desk, Exit, factor), placed by plate_rects so none overlaps a head, lantern or plate.
+func _name_plates(layout: Dictionary, at_desk: bool, idol_positions: Array) -> void:
+	for pl in plate_rects(layout,size,door_open,idol_positions):
+		var id := str(pl["id"])
+		if id == "exit" and door_at == Vector2.INF:
 			continue
-		var key := str(np.get("text_key",""))
-		if id == "exit" and not door_open and np.has("text_key_locked"):
-			key = str(np["text_key_locked"])
+		var rect: Rect2 = pl["rect"]
 		var frame := "active" if id == "sigil_desk" and at_desk else "hanging"
-		var rect := Art.name_plate(self,at+Vector2(0,-top),tr(key),frame,size.x)
+		Art.name_plate(self,Vector2(rect.get_center().x,rect.end.y+4.0),str(pl["text"]),frame,size.x)
 		if frame == "active":
 			Art.interact_key_plate(self,Vector2(rect.get_center().x,rect.position.y-2.0),interact_key)
