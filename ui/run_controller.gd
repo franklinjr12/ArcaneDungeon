@@ -411,6 +411,12 @@ func _layout_top_bar() -> void:
 	top_toasts.offset_left = -230
 	top_toasts.offset_right = 230
 	top_toasts.offset_top = top+34.0+8.0
+	if not hud_up and flow != null and flow.mode == "workshop":
+		# AD-289: toasts live in the reserved strip above the room, never over the wall or props
+		var banner: Rect2 = workshop_frame(view)["banner"]
+		top_toasts.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT,Control.PRESET_MODE_MINSIZE)
+		top_toasts.position = banner.position
+		top_toasts.size = Vector2(banner.size.x,minf(top_toasts.size.y,banner.size.y))
 
 ## Centred, non-pausing panels: reward choice (cleared combat room) and the run summary modal (dead / won).
 func _build_overlays() -> void:
@@ -704,8 +710,7 @@ func _pause_quit() -> void:
 func _heading(parent: Node, title: String, fontsize: int = 15) -> void:
 	var label := Label.new()
 	label.text = title
-	label.add_theme_font_size_override("font_size",fontsize)
-	if fontsize>=14:
+	if fontsize>=14: # size comes from the shared pixel theme (AD-289), only the accent colour is local
 		label.add_theme_color_override("font_color",Color("#efbc65"))
 	parent.add_child(label)
 
