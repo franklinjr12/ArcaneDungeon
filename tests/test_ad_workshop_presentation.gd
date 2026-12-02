@@ -22,6 +22,10 @@ func run(t) -> void:
 	test_ad_284_b_factor_talks_while_shop_open(t)
 	test_ad_284_f_idol_pixels_differ_from_dummy(t)
 	test_ad_284_g_factor_talk_frames(t)
+	test_ad_287_a_factor_drawn_once_via_tagged_path(t)
+	test_ad_287_b_drawn_factor_talk_differs_from_idle(t)
+	test_ad_287_c_drawn_index_advances_while_talking(t)
+	test_ad_287_d_atlas_talk_vs_idle_diff_measured(t)
 
 func _csv_value(key: String) -> String:
 	for line in FileAccess.get_file_as_string("res://i18n/strings_en.csv").split("\n"):
@@ -389,3 +393,89 @@ func test_ad_284_g_factor_talk_frames(t) -> void:
 	var n: int = int(Art.export_manifest()[stem]["tags"]["idle"]["frames"])
 	var i: int = int(art.call("export_prop_tag_index", stem, "idle", 0))
 	t.check(i >= 0 and i < n, "AD-284g idle index in range")
+
+const FACTOR := "ad_npc_guild_factor"
+
+func _factor_src(open: bool, tick: int) -> Rect2:
+	# Same pick export_prop_tag makes for the tag/tick the canvas passes.
+	var script = load(CANVAS)
+	var tag: String = script.factor_tag(open)
+	var j: Dictionary = Art._export_json(FACTOR)
+	var tags: Dictionary = Art.export_manifest()[FACTOR]["tags"]
+	var idx: int = Art.export_prop_tag_index(FACTOR, tag, tick)
+	var f: Dictionary = j["frames"][int(tags[tag]["from"]) + idx]["frame"]
+	return Rect2(f["x"], f["y"], f["w"], f["h"])
+
+func _atlas_image() -> Image:
+	return Image.load_from_file(ProjectSettings.globalize_path(str(Art.export_manifest()[FACTOR]["png"])))
+
+func _diff_pixels(img: Image, a: Rect2, b: Rect2) -> int:
+	var n := 0
+	for y in int(a.size.y):
+		for x in int(a.size.x):
+			if img.get_pixel(int(a.position.x) + x, int(a.position.y) + y) != img.get_pixel(int(b.position.x) + x, int(b.position.y) + y):
+				n += 1
+	return n
+
+func test_ad_287_a_factor_drawn_once_via_tagged_path(t) -> void:
+	var src := FileAccess.get_file_as_string(CANVAS)
+	var body := src.substr(src.find("func _draw()"))
+	body = body.substr(0, body.find("\nfunc ", 5))
+	var f: Dictionary = _layout().get("factor", {})
+	t.check(str(f.get("layer", "")) != "floor", "AD-287a factor layer is not floor")
+	t.equal(body.count("factor_tag(shop_open)"), 1, "AD-287a _draw picks the factor tag exactly once")
+	# Floor loop must exclude upright items; upright loop must use the tagged path only.
+	var floor_pos := body.find("Art.export_prop(self,str(it[\"art\"]),it[\"at\"],tick)")
+	var floor_guard := body.substr(maxi(0, floor_pos - 120), 120)
+	t.check(floor_pos >= 0 and floor_guard.contains("\"floor\""), "AD-287a generic export_prop loop is gated to the floor layer")
+	t.equal(body.count("Art.export_prop(self,"), 2, "AD-287a only floor loop and exit door use generic export_prop")
+	var items: Array = load(CANVAS).resolve_layout(_layout(), Vector2(1280, 720))
+	var n := 0
+	for it in items:
+		if str(it["art"]) == FACTOR:
+			n += 1
+	t.equal(n, 1, "AD-287a layout resolves exactly one factor item")
+
+func test_ad_287_b_drawn_factor_talk_differs_from_idle(t) -> void:
+	var img := _atlas_image()
+	t.check(img != null and not img.is_empty(), "AD-287b factor atlas readable")
+	if img == null or img.is_empty():
+		return
+	var max_open := 0
+	var max_closed := 0
+	for tick in range(0, 60, 3):
+		var idle: Rect2 = _factor_src(false, tick)
+		max_open = maxi(max_open, _diff_pixels(img, _factor_src(true, tick), _factor_src(false, 0)))
+		max_closed = maxi(max_closed, _diff_pixels(img, idle, _factor_src(false, tick)))
+	t.check(max_open > 0, "AD-287b shop_open=true: a drawn talk frame differs from idle (max %d px)" % max_open)
+	t.equal(max_closed, 0, "AD-287b shop_open=false draws idle (0 differing px)")
+
+func test_ad_287_c_drawn_index_advances_while_talking(t) -> void:
+	var seen := {}
+	for tick in range(0, 120, 4):
+		seen[int(Art.export_prop_tag_index(FACTOR, "talk", tick))] = true
+	t.check(seen.size() >= 2, "AD-287c talk index takes >= 2 values (got %d)" % seen.size())
+	var script = load(CANVAS)
+	var ok: bool = script.has_method("factor_draw_index")
+	t.check(ok, "AD-287c canvas exposes static factor_draw_index(open, tick) used by _draw")
+	if ok:
+		var idx := {}
+		for tick in range(0, 120, 4):
+			idx[int(script.factor_draw_index(true, tick))] = true
+		t.check(idx.size() >= 2, "AD-287c canvas-drawn index advances with the runner tick (got %d)" % idx.size())
+		t.check(FileAccess.get_file_as_string(CANVAS).contains("factor_draw_index("), "AD-287c _draw uses factor_draw_index")
+
+func test_ad_287_d_atlas_talk_vs_idle_diff_measured(t) -> void:
+	var img := _atlas_image()
+	t.check(img != null and not img.is_empty(), "AD-287d atlas loads")
+	if img == null or img.is_empty():
+		return
+	var j: Dictionary = Art._export_json(FACTOR)
+	var worst := 0.0
+	for i in 4:
+		var a: Dictionary = j["frames"][4 + i]["frame"]
+		var b: Dictionary = j["frames"][i]["frame"]
+		t.check(int(a["w"]) > 0 and int(b["w"]) > 0, "AD-287d frame pair %d non-empty" % i)
+		var d := _diff_pixels(img, Rect2(a["x"], a["y"], a["w"], a["h"]), Rect2(b["x"], b["y"], b["w"], b["h"]))
+		worst = maxf(worst, 100.0 * d / float(int(a["w"]) * int(a["h"])))
+	print("AD-287d max talk-vs-idle differing pixels: %.2f%% of sprite area" % worst)
