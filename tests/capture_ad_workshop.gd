@@ -216,20 +216,37 @@ func _shoot_sizes(size: Vector2i) -> void:
 	control.test_canvas.hover = control.test_canvas.runner.actor.position + Vector2(160, 0)
 	await _shoot_feature(size, "practice", false)
 	_walk_to(spawn)
-	# shop_open: walk to the factor's foot point, open the merchant through the player button, wait for the overlay.
+	# shop_open: the merchant is opened by the player's own input. In a shrine workshop the statue is the in-world
+	# shop trigger: walk into its interact radius and press the interact action (run_controller._input -> _shrine_interact).
+	# In an ordinary workshop the open-merchant button is the trigger: walk to the factor's foot point, press the button.
+	_walk_to(spawn)
+	var shrine_objs: Array = control.flow.shrine_objects()
+	var statue := {}
+	for obj in shrine_objs:
+		if str(obj["id"]) == "statue":
+			statue = obj
 	var fac := _factor_item(view)
 	var fat: Vector2 = fac["at"]
-	_walk_to(fat + Vector2(-40.0, 0.0))
-	control.test_canvas.hover = fat + Vector2(-40.0, -10.0)
-	if not control.workshop_panel_open:
-		control.toggle_workshop_panel()
-	await process_frame
-	var btn = control.shop_reopen_button
-	if btn != null and is_instance_valid(btn):
-		btn.pressed.emit()
+	if not statue.is_empty():
+		var sp: Vector2 = statue["position"]
+		_walk_to(sp + Vector2(0.0, 24.0))
+		control.test_canvas.hover = sp + Vector2(0.0, -10.0)
+		await process_frame
+		var press := InputEventAction.new()
+		press.action = "interact"
+		press.pressed = true
+		Input.parse_input_event(press)
 	else:
-		print("CAPTURE WARN: open-merchant button not built, opening through _set_shop_open")
-		control._set_shop_open(true)
+		_walk_to(fat + Vector2(-40.0, 0.0))
+		control.test_canvas.hover = fat + Vector2(-40.0, -10.0)
+		if not control.workshop_panel_open:
+			control.toggle_workshop_panel()
+		await process_frame
+		var btn = control.shop_reopen_button
+		if btn != null and is_instance_valid(btn):
+			btn.pressed.emit()
+		else:
+			print("CAPTURE WARN: no shop trigger (statue or open-merchant button) in this workshop")
 	for guard in 60:
 		if control.shop_overlay.visible:
 			break
