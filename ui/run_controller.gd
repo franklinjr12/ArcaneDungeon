@@ -110,6 +110,9 @@ var scroll: ScrollContainer
 var arena_area: Control
 const SCREEN_MARGIN := 6
 const WORKSHOP_PANEL_WIDTH := 360.0
+const WORKSHOP_BANNER_HEIGHT := 44.0 ## AD-289: reserved strip above the room top wall for the narrative banner
+var workshop_panel_open := false ## AD-289: the Sigil Desk side panel is an overlay opened on demand
+var workshop_backdrop: Control
 const TOP_BAR_HEIGHT := 44
 ## Edges of the HUD groups in 640x360 layout px (ad_ui_screen_hud_layout.json).
 const HUD_ARTIFACT_LEFT := 499.0
@@ -118,6 +121,14 @@ const HUD_STATUS_BOTTOM := 80.0
 const NOTICE_MS := 5000
 const EVENT_CARD_MS := 2500
 const TEST_RANGE_SIZE := Vector2(916,650)
+
+## AD-289: workshop floor/wall/border art tiled over the whole play area behind the integer-scaled room (no flat void).
+class WorkshopBackdrop extends Control:
+	func _draw() -> void:
+		var layout: Dictionary = TestCanvas.workshop_layout()
+		Art.workshop_floor(self,size,str(layout.get("floor_asset","")))
+		Art.workshop_wall(self,size,str(layout.get("wall_asset","")))
+		Art.workshop_border(self,size,str(layout.get("border_asset","ad_til_workshop_border")))
 const DESK_DOOR_RADIUS := 34.0
 const EDITOR_SIZE := Vector2(632,665) # AD-153: 296 canvas px at x2 (skin A editor column) plus the panel frame and scrollbar
 var _prev_mouse_mode := Input.MOUSE_MODE_VISIBLE
@@ -190,6 +201,11 @@ func _build() -> void:
 	arena_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	arena_area.clip_contents = true
 	layout.add_child(arena_area)
+	workshop_backdrop = WorkshopBackdrop.new()
+	workshop_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	workshop_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	workshop_backdrop.visible = false
+	arena_area.add_child(workshop_backdrop)
 	arena_canvas = ArenaCanvas.new()
 	arena_canvas.settings = _settings
 	arena_canvas.session = flow.session
@@ -212,7 +228,7 @@ func _build() -> void:
 	arena_area.resized.connect(_fit_test_canvas)
 	arena_area.resized.connect(_fit_arena)
 	get_window().size_changed.connect(_fit_arena)
-	_build_workshop_panel(layout)
+	_build_workshop_panel(margin)
 	_build_top_bar()
 	_build_overlays()
 	editor_dock = MarginContainer.new()
@@ -263,12 +279,14 @@ func _build() -> void:
 	_fit_editor_panel()
 
 ## Workshop is a safe room, so it gets a side panel (merchant, test range tools, loadout, test feedback); combat has none.
-func _build_workshop_panel(layout: HBoxContainer) -> void:
+## AD-289: it floats above the room as an overlay (opened by the desk interact or the workshop_panel key).
+func _build_workshop_panel(parent: Control) -> void:
 	workshop_holder = MarginContainer.new()
-	workshop_holder.add_theme_constant_override("margin_top",TOP_BAR_HEIGHT)
 	workshop_holder.visible = false
 	workshop_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layout.add_child(workshop_holder)
+	workshop_holder.resized.connect(_fit_workshop_panel)
+	add_child(workshop_holder)
+	resized.connect(_fit_workshop_panel)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(WORKSHOP_PANEL_WIDTH,0)
 	workshop_holder.add_child(panel)
@@ -393,6 +411,12 @@ func _layout_top_bar() -> void:
 	top_toasts.offset_left = -230
 	top_toasts.offset_right = 230
 	top_toasts.offset_top = top+34.0+8.0
+	if not hud_up and flow != null and flow.mode == "workshop":
+		# AD-289: toasts live in the reserved strip above the room, never over the wall or props
+		var banner: Rect2 = workshop_frame(view)["banner"]
+		top_toasts.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT,Control.PRESET_MODE_MINSIZE)
+		top_toasts.position = banner.position
+		top_toasts.size = Vector2(banner.size.x,minf(top_toasts.size.y,banner.size.y))
 
 ## Centred, non-pausing panels: reward choice (cleared combat room) and the run summary modal (dead / won).
 func _build_overlays() -> void:
@@ -480,17 +504,78 @@ func _fit_arena() -> void:
 		arena_canvas.slot_hud.fit_to_canvas()
 	arena_canvas.queue_redraw()
 
-## Workshop test range keeps its logical size (movement bounds depend on it) and is scaled down to fit.
+## AD-289: banner strip reserved above the room, and the room centred below it at an integer scale (min 1) of the
+## logical test range (its size stays TEST_RANGE_SIZE: movement bounds depend on it). Leftover space is filled by the
+## workshop backdrop art drawn behind the room, never a flat colour.
+static func workshop_frame(view: Vector2) -> Dictionary:
+	var top := float(SCREEN_MARGIN)
+	var banner := Rect2(Vector2((view.x-460.0)*0.5,top),Vector2(460.0,WORKSHOP_BANNER_HEIGHT))
+	var below := top+WORKSHOP_BANNER_HEIGHT
+	var sc := maxi(1,int(floorf(minf(view.x/TEST_RANGE_SIZE.x,(view.y-below)/TEST_RANGE_SIZE.y))))
+	var room_size := TEST_RANGE_SIZE*float(sc)
+	var x := floorf((view.x-room_size.x)*0.5)
+	var spare := maxf(0.0,view.y-below-room_size.y)
+	var y := below if spare < view.y*0.08 else below+floorf(spare*0.5)
+	if y+room_size.y > view.y:
+		y = maxf(0.0,view.y-room_size.y)
+	return {"scale": sc,"room": Rect2(Vector2(x,y),room_size),"banner": banner}
+
+## AD-289: the Sigil Desk overlay panel hugs the right edge; it is placed so it never covers the desk or the mage spawn.
+static func workshop_panel_rect(view: Vector2) -> Rect2:
+	var w := minf(WORKSHOP_PANEL_WIDTH*maxf(1.0,floorf(view.x/1280.0)),view.x*0.4)
+	var top := float(SCREEN_MARGIN+TOP_BAR_HEIGHT)
+	return Rect2(Vector2(view.x-w-float(SCREEN_MARGIN),top),Vector2(w,view.y-top-float(SCREEN_MARGIN)))
+
+## AD-289: debug stat lines (effects on dummies, combos) belong to the dev overlay only, never normal play.
+static func workshop_debug_visible(dev_overlay: bool) -> bool:
+	return dev_overlay
+
 func _fit_test_canvas() -> void:
 	if test_canvas == null or arena_area == null:
 		return
-	var area := arena_area.size
-	var factor := minf(1.0,minf(area.x/TEST_RANGE_SIZE.x,area.y/TEST_RANGE_SIZE.y))
-	var whole := floorf(TEST_RANGE_SIZE.x*factor)/TEST_RANGE_SIZE.x
-	if whole > 0.0:
-		factor = minf(factor,whole)
-	test_canvas.scale = Vector2(factor,factor)
-	test_canvas.position = ((area-TEST_RANGE_SIZE*factor)*0.5).floor()
+	if editor_open: # the editor dock narrows the arena: scale the room down to fit beside it (as before AD-289)
+		var area := arena_area.size
+		var factor := minf(1.0,minf(area.x/TEST_RANGE_SIZE.x,area.y/TEST_RANGE_SIZE.y))
+		test_canvas.scale = Vector2(factor,factor)
+		test_canvas.position = ((area-TEST_RANGE_SIZE*factor)*0.5).floor()
+		if workshop_backdrop != null:
+			workshop_backdrop.visible = test_canvas.visible
+		return
+	var off := Vector2(SCREEN_MARGIN,SCREEN_MARGIN)
+	var frame := workshop_frame(arena_area.size+off*2.0)
+	var sc := float(frame["scale"])
+	test_canvas.scale = Vector2(sc,sc)
+	test_canvas.position = (frame["room"] as Rect2).position-off
+	if workshop_backdrop != null:
+		workshop_backdrop.visible = test_canvas.visible
+		workshop_backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		workshop_backdrop.queue_redraw()
+
+func _fit_workshop_panel() -> void:
+	if workshop_holder == null:
+		return
+	var r := workshop_panel_rect(size)
+	workshop_holder.position = r.position
+	workshop_holder.size = r.size
+	workshop_holder.custom_minimum_size = Vector2(r.size.x,0)
+
+## AD-289: toggles the overlay (desk interact / key); only meaningful while in the workshop.
+func toggle_workshop_panel() -> void:
+	if flow == null or flow.state != "workshop":
+		return
+	workshop_panel_open = not workshop_panel_open
+	_sync_workshop_panel()
+
+func _workshop_panel_shown() -> bool:
+	return flow != null and flow.state == "workshop" and workshop_panel_open and not editor_open and not altar_open \
+			and not (shop_overlay != null and shop_overlay.visible)
+
+func _sync_workshop_panel() -> void:
+	if workshop_holder == null:
+		return
+	workshop_holder.visible = _workshop_panel_shown()
+	_fit_workshop_panel()
+	_ensure_pad_focus()
 
 func _fit_editor_panel() -> void:
 	if editor_panel == null:
@@ -625,8 +710,7 @@ func _pause_quit() -> void:
 func _heading(parent: Node, title: String, fontsize: int = 15) -> void:
 	var label := Label.new()
 	label.text = title
-	label.add_theme_font_size_override("font_size",fontsize)
-	if fontsize>=14:
+	if fontsize>=14: # size comes from the shared pixel theme (AD-289), only the accent colour is local
 		label.add_theme_color_override("font_color",Color("#efbc65"))
 	parent.add_child(label)
 
@@ -761,13 +845,20 @@ func _input(event: InputEvent) -> void:
 		open_loadout_view()
 	elif _reward_index(event) >= 0 and altar_open and _reward_index(event) < flow.altar_options.size():
 		_pick_reward(_reward_index(event))
+	elif event.is_action_pressed("workshop_panel"):
+		toggle_workshop_panel()
 	elif event.is_action_pressed("interact"):
 		if altar_open:
 			_set_altar_open(false)
 		elif _shrine_prompt_text() != "":
 			_shrine_interact()
+		elif flow.state == "workshop" and flow.range_sim != null and TestCanvas.desk_in_range(flow.range_sim.actor.position,TEST_RANGE_SIZE):
+			toggle_workshop_panel()
 		else:
 			_exit()
+	elif event.is_action_pressed("pause") and workshop_panel_open and workshop_holder != null and workshop_holder.visible:
+		workshop_panel_open = false
+		_sync_workshop_panel()
 	elif event.is_action_pressed("pause") and altar_open:
 		_set_altar_open(false)
 	elif event.is_action_pressed("pause") and shop_overlay.visible:
@@ -1036,7 +1127,8 @@ func _redraw_panel() -> void:
 	var in_summary: bool = flow.state in ["dead","won"]
 	var reward_choice: bool = flow.state == "cleared" and flow.room.values["type"] != "boss" and not flow.reward_collected
 	var in_workshop: bool = flow.state == "workshop"
-	workshop_holder.visible = in_workshop and not editor_open and not altar_open
+	if not in_workshop: workshop_panel_open = false
+	workshop_holder.visible = in_workshop and workshop_panel_open and not editor_open and not altar_open
 	var shrine_room: bool = in_workshop and not flow.shrine_objects().is_empty()
 	if not shrine_room or flow.altar_taken:
 		altar_open = false
@@ -1223,7 +1315,7 @@ func _sync_shop() -> void:
 		shop_overlay.visible = shop_open and flow != null and flow.state == "workshop" and not editor_open
 		shop_overlay.focus_default()
 	if workshop_holder != null and flow != null:
-		workshop_holder.visible = flow.state == "workshop" and not editor_open and not altar_open and not (shop_overlay != null and shop_overlay.visible)
+		workshop_holder.visible = _workshop_panel_shown()
 	if editor_dock != null:
 		editor_dock.visible = editor_open
 		_ensure_pad_focus()
@@ -1396,7 +1488,8 @@ func _update_labels() -> void:
 			for state_id in item["states"]:
 				if state_id not in statuses:
 					statuses.append(state_id)
-		test_text = (tr("run.test.line1")+"\n"+tr("run.test.line2")+"\n"+tr("run.test.line3")) % [
+		if workshop_debug_visible(dev_panel != null and dev_panel.visible):
+			test_text = (tr("run.test.line1")+"\n"+tr("run.test.line2")+"\n"+tr("run.test.line3")) % [
 			flow.range_sim.total_hit_count,flow.range_sim.queue.active_effect_count(),flow.range_sim.mana,
 			",".join(statuses),reactions,triggers,caps]
 	info.text = test_text
@@ -1445,6 +1538,9 @@ func _update_labels() -> void:
 	if editor_open: # the docked editor owns the top-right; toasts must not cover its heading
 		tip_panel.visible = false
 		notice_panel.visible = false
+	# AD-289: in the workshop the room title shares the banner strip; a toast replaces it instead of overlapping it
+	if flow != null and flow.mode == "workshop" and objective_panel != null and not (arena_canvas != null and arena_canvas.visible):
+		objective_panel.modulate.a = 0.0 if (tip_panel.visible or notice_panel.visible) else 1.0
 
 ## Compact top-left objective: room display name + goal for the current state, then the coin count.
 func _update_objective() -> void:
