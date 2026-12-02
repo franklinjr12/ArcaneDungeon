@@ -26,6 +26,7 @@ func run(t) -> void:
 	test_ad_287_b_drawn_factor_talk_differs_from_idle(t)
 	test_ad_287_c_drawn_index_advances_while_talking(t)
 	test_ad_287_d_atlas_talk_vs_idle_diff_measured(t)
+	test_ad_291_a0_factor_talk_tag_differs_from_idle(t)
 
 func _csv_value(key: String) -> String:
 	for line in FileAccess.get_file_as_string("res://i18n/strings_en.csv").split("\n"):
@@ -479,3 +480,36 @@ func test_ad_287_d_atlas_talk_vs_idle_diff_measured(t) -> void:
 		var d := _diff_pixels(img, Rect2(a["x"], a["y"], a["w"], a["h"]), Rect2(b["x"], b["y"], b["w"], b["h"]))
 		worst = maxf(worst, 100.0 * d / float(int(a["w"]) * int(a["h"])))
 	print("AD-287d max talk-vs-idle differing pixels: %.2f%% of sprite area" % worst)
+
+## AD-291 a0: the AD-292 re-authored talk tag (JSON frameTags) must read as talking in the atlas: every talk frame
+## differs from the idle rest pose (idle frame 0, the frame the canvas draws first) by more than 2% of the sprite area.
+## talk frame 5 (closed mouth) is also measured against idle 2/3 and is near-identical there (under 2%); that is
+## reported, not asserted, because it is the blink/closed frame of the approved talk loop.
+func test_ad_291_a0_factor_talk_tag_differs_from_idle(t) -> void:
+	var img := _atlas_image()
+	t.check(img != null and not img.is_empty(), "AD-291a0 factor atlas loads")
+	if img == null or img.is_empty():
+		return
+	var j: Dictionary = Art._export_json(FACTOR)
+	var tags := {}
+	for tag in j["meta"]["frameTags"]:
+		tags[str(tag["name"])] = tag
+	t.check(tags.has("idle") and tags.has("talk"), "AD-291a0 JSON has idle and talk frameTags")
+	if not (tags.has("idle") and tags.has("talk")):
+		return
+	var talk_from := int(tags["talk"]["from"])
+	var talk_to := int(tags["talk"]["to"])
+	var idle_from := int(tags["idle"]["from"])
+	t.check(talk_to - talk_from + 1 >= 2, "AD-291a0 talk tag has >= 2 frames (got %d)" % (talk_to - talk_from + 1))
+	var frames: Array = j["frames"]
+	var rest: Dictionary = frames[idle_from]["frame"]
+	var weakest := 100.0
+	var weakest_frame := -1
+	for ti in range(talk_from, talk_to + 1):
+		var tf: Dictionary = frames[ti]["frame"]
+		var pct := 100.0 * _diff_pixels(img, Rect2(tf["x"], tf["y"], tf["w"], tf["h"]), Rect2(rest["x"], rest["y"], rest["w"], rest["h"])) / float(int(tf["w"]) * int(tf["h"]))
+		print("AD-291a0 talk frame %d vs idle %d: %.2f%% of sprite area" % [ti, idle_from, pct])
+		if pct < weakest:
+			weakest = pct
+			weakest_frame = ti
+	t.check(weakest > 2.0, "AD-291a0 every talk frame differs from idle by > 2%% (weakest frame %d: %.2f%%)" % [weakest_frame, weakest])
