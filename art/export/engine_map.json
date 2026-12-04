@@ -8,7 +8,7 @@
   "fallen_adept": "ad_enm_fallen_adept",
   "grave_hound": "ad_enm_grave_hound",
   "undead_warden": "ad_bos_ossuary_warden",
-  "dummy": "ad_npc_training_dummy"
+  "dummy": "ad_npc_practice_idol"
  },
  "states": {
   "ad_chr_mage": {
@@ -45,6 +45,13 @@
    "cast": "burst",
    "hit": "hit",
    "dead": "death"
+  },
+  "ad_npc_practice_idol": {
+   "idle": "idle",
+   "move": "idle",
+   "cast": "idle",
+   "hit": "hit",
+   "dead": "idle"
   },
   "ad_npc_training_dummy": {
    "idle": "idle",

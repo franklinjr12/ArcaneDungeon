@@ -29,6 +29,8 @@ var environment_id := 0
 var last_player_at := Vector2.ZERO
 var last_enemy_at: Dictionary = {}
 var slot_hud
+## AD-285: the run summary covers the arena. While it is open the in-canvas HUD (which draws the room label) stays hidden.
+var results_open := false
 ## AD-148: render-only lighting inputs (the run screen sets these from the room); defaults suit the sandbox.
 var lighting_stage := 0
 var lighting_room_type := "combat"
@@ -40,6 +42,12 @@ var hit_flash
 ## AD-091: the run screen sets this node's `scale` to texel/(2*physical scale) so one art texel is a whole number of
 ## physical pixels, and `size` to the visible world size. Node scale (not draw_set_transform) because the renderer resets the draw transform.
 const FRAME_COLOR := Color("#0b1320")
+
+## AD-285: hook for the run screen to call when the results overlay opens or closes (not wired in run_controller.gd yet).
+func set_results_open(open: bool) -> void:
+	results_open = open
+	if slot_hud != null:
+		slot_hud.visible = not open
 
 func _ready() -> void:
 	slot_hud = SlotHUD.new()

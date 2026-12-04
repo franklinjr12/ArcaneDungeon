@@ -188,6 +188,7 @@ func _run_screens(t) -> void:
 	vp = _viewport()
 	scene = _run_scene(vp)
 	t.check(scene.apply_debug_shot_state("workshop"), "AD-255 workshop: debug state reached")
+	scene.toggle_workshop_panel() # AD-289: the side panel is an on-demand overlay; open it to test its focus
 	_pad_button(vp, JOY_BUTTON_Y) # unbound pad press: marks the pad as the last-used device
 	var f := _focus(vp)
 	t.check(f != null and f.is_visible_in_tree(), "AD-255 workshop: initial focus set")

@@ -1,5 +1,82 @@
 {
  "actors": {
+  "ad_npc_practice_idol": {
+   "mirror": false,
+   "rows": [
+    "AD-262"
+   ],
+   "sheets": {
+    "main": {
+     "canvas": [
+      16,
+      32
+     ],
+     "glow_png": null,
+     "hurtbox": {
+      "h": 22,
+      "w": 14,
+      "x": 1,
+      "y": 8
+     },
+     "json": "res://art/export/npc/ad_npc_practice_idol.json",
+     "left_hurtbox": null,
+     "left_json": null,
+     "left_pivot": null,
+     "left_png": null,
+     "pivot": [
+      8,
+      30
+     ],
+     "png": "res://art/export/npc/ad_npc_practice_idol.png"
+    }
+   },
+   "tags": {
+    "break": {
+     "frames": 3,
+     "from": 5,
+     "ms": [
+      70,
+      70,
+      100
+     ],
+     "sheet": "main",
+     "src": "hit",
+     "to": 7
+    },
+    "hit": {
+     "frames": 3,
+     "from": 5,
+     "ms": [
+      70,
+      70,
+      100
+     ],
+     "sheet": "main",
+     "to": 7
+    },
+    "idle": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      1000
+     ],
+     "sheet": "main",
+     "to": 0
+    },
+    "interact": {
+     "frames": 4,
+     "from": 1,
+     "ms": [
+      150,
+      150,
+      150,
+      150
+     ],
+     "sheet": "main",
+     "to": 4
+    }
+   }
+  },
   "blink_anchor_sigil": {
    "mirror": true,
    "rows": [

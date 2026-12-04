@@ -110,6 +110,9 @@ var scroll: ScrollContainer
 var arena_area: Control
 const SCREEN_MARGIN := 6
 const WORKSHOP_PANEL_WIDTH := 360.0
+const WORKSHOP_BANNER_HEIGHT := 44.0 ## AD-289: reserved strip above the room top wall for the narrative banner
+var workshop_panel_open := false ## AD-289: the Sigil Desk side panel is an overlay opened on demand
+var workshop_backdrop: Control
 const TOP_BAR_HEIGHT := 44
 ## Edges of the HUD groups in 640x360 layout px (ad_ui_screen_hud_layout.json).
 const HUD_ARTIFACT_LEFT := 499.0
@@ -118,6 +121,14 @@ const HUD_STATUS_BOTTOM := 80.0
 const NOTICE_MS := 5000
 const EVENT_CARD_MS := 2500
 const TEST_RANGE_SIZE := Vector2(916,650)
+
+## AD-289: workshop floor/wall/border art tiled over the whole play area behind the integer-scaled room (no flat void).
+class WorkshopBackdrop extends Control:
+	func _draw() -> void:
+		var layout: Dictionary = TestCanvas.workshop_layout()
+		Art.workshop_floor(self,size,TestCanvas.floor_stem(layout))
+		Art.workshop_wall(self,size,str(layout.get("wall_asset","")))
+		Art.workshop_border(self,size,str(layout.get("border_asset","ad_til_workshop_border")))
 const DESK_DOOR_RADIUS := 34.0
 const EDITOR_SIZE := Vector2(632,665) # AD-153: 296 canvas px at x2 (skin A editor column) plus the panel frame and scrollbar
 var _prev_mouse_mode := Input.MOUSE_MODE_VISIBLE
@@ -190,6 +201,11 @@ func _build() -> void:
 	arena_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	arena_area.clip_contents = true
 	layout.add_child(arena_area)
+	workshop_backdrop = WorkshopBackdrop.new()
+	workshop_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	workshop_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	workshop_backdrop.visible = false
+	arena_area.add_child(workshop_backdrop)
 	arena_canvas = ArenaCanvas.new()
 	arena_canvas.settings = _settings
 	arena_canvas.session = flow.session
@@ -212,7 +228,7 @@ func _build() -> void:
 	arena_area.resized.connect(_fit_test_canvas)
 	arena_area.resized.connect(_fit_arena)
 	get_window().size_changed.connect(_fit_arena)
-	_build_workshop_panel(layout)
+	_build_workshop_panel(margin)
 	_build_top_bar()
 	_build_overlays()
 	editor_dock = MarginContainer.new()
@@ -263,12 +279,14 @@ func _build() -> void:
 	_fit_editor_panel()
 
 ## Workshop is a safe room, so it gets a side panel (merchant, test range tools, loadout, test feedback); combat has none.
-func _build_workshop_panel(layout: HBoxContainer) -> void:
+## AD-289: it floats above the room as an overlay (opened by the desk interact or the workshop_panel key).
+func _build_workshop_panel(parent: Control) -> void:
 	workshop_holder = MarginContainer.new()
-	workshop_holder.add_theme_constant_override("margin_top",TOP_BAR_HEIGHT)
 	workshop_holder.visible = false
 	workshop_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layout.add_child(workshop_holder)
+	workshop_holder.resized.connect(_fit_workshop_panel)
+	add_child(workshop_holder)
+	resized.connect(_fit_workshop_panel)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(WORKSHOP_PANEL_WIDTH,0)
 	workshop_holder.add_child(panel)
@@ -347,6 +365,14 @@ func _build_top_bar() -> void:
 	get_viewport().size_changed.connect(_layout_top_bar)
 	_layout_top_bar()
 
+## Workshop header layout: room title top-centre, pause hint in the top-right corner, both inside the safe margin.
+static func workshop_header_rects(view: Vector2) -> Dictionary:
+	var margin := float(maxi(SCREEN_MARGIN,16))
+	var pause := Rect2(Vector2(view.x-margin-120.0,margin),Vector2(120,34))
+	var width := minf(520.0,view.x-2.0*(120.0+margin+16.0))
+	var title := Rect2(Vector2((view.x-width)/2.0,margin),Vector2(width,34))
+	return {"title": title,"pause": pause}
+
 ## Pixel-scale and HUD-free top edge for the top bar. While the arena HUD is up (combat), the buttons sit left of the
 ## artifact column and below the boss block; in the workshop (no HUD) they keep the original top-right spot.
 func _layout_top_bar() -> void:
@@ -368,10 +394,29 @@ func _layout_top_bar() -> void:
 	loadout_view_button.position = Vector2(right-120-8-150,top)
 	loadout_view_button.size = Vector2(150,34)
 	objective_panel.position = Vector2(SCREEN_MARGIN+4,SCREEN_MARGIN+HUD_STATUS_BOTTOM*sc+4.0 if hud_up else edge)
+	objective.custom_minimum_size.x = 360
+	objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if not hud_up and flow != null and flow.mode == "workshop":
+		var rects := workshop_header_rects(view)
+		var title_rect: Rect2 = rects["title"]
+		var pause_rect: Rect2 = rects["pause"]
+		pause_button.position = pause_rect.position
+		pause_button.size = pause_rect.size
+		loadout_view_button.position = Vector2(pause_rect.position.x-8.0-150.0,pause_rect.position.y)
+		objective.custom_minimum_size.x = title_rect.size.x
+		objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		objective_panel.position = title_rect.position
+		objective_panel.size = Vector2(title_rect.size.x,objective_panel.size.y)
 	top_toasts.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP,Control.PRESET_MODE_MINSIZE)
 	top_toasts.offset_left = -230
 	top_toasts.offset_right = 230
 	top_toasts.offset_top = top+34.0+8.0
+	if not hud_up and flow != null and flow.mode == "workshop":
+		# AD-289: toasts live in the reserved strip above the room, never over the wall or props
+		var banner: Rect2 = workshop_frame(view)["banner"]
+		top_toasts.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT,Control.PRESET_MODE_MINSIZE)
+		top_toasts.position = banner.position
+		top_toasts.size = Vector2(banner.size.x,minf(top_toasts.size.y,banner.size.y))
 
 ## Centred, non-pausing panels: reward choice (cleared combat room) and the run summary modal (dead / won).
 func _build_overlays() -> void:
@@ -459,17 +504,78 @@ func _fit_arena() -> void:
 		arena_canvas.slot_hud.fit_to_canvas()
 	arena_canvas.queue_redraw()
 
-## Workshop test range keeps its logical size (movement bounds depend on it) and is scaled down to fit.
+## AD-289: banner strip reserved above the room, and the room centred below it at an integer scale (min 1) of the
+## logical test range (its size stays TEST_RANGE_SIZE: movement bounds depend on it). Leftover space is filled by the
+## workshop backdrop art drawn behind the room, never a flat colour.
+static func workshop_frame(view: Vector2) -> Dictionary:
+	var top := float(SCREEN_MARGIN)
+	var banner := Rect2(Vector2((view.x-460.0)*0.5,top),Vector2(460.0,WORKSHOP_BANNER_HEIGHT))
+	var below := top+WORKSHOP_BANNER_HEIGHT
+	var sc := maxi(1,int(floorf(minf(view.x/TEST_RANGE_SIZE.x,(view.y-below)/TEST_RANGE_SIZE.y))))
+	var room_size := TEST_RANGE_SIZE*float(sc)
+	var x := floorf((view.x-room_size.x)*0.5)
+	var spare := maxf(0.0,view.y-below-room_size.y)
+	var y := below if spare < view.y*0.08 else below+floorf(spare*0.5)
+	if y+room_size.y > view.y:
+		y = maxf(0.0,view.y-room_size.y)
+	return {"scale": sc,"room": Rect2(Vector2(x,y),room_size),"banner": banner}
+
+## AD-289: the Sigil Desk overlay panel hugs the right edge; it is placed so it never covers the desk or the mage spawn.
+static func workshop_panel_rect(view: Vector2) -> Rect2:
+	var w := minf(WORKSHOP_PANEL_WIDTH*maxf(1.0,floorf(view.x/1280.0)),view.x*0.4)
+	var top := float(SCREEN_MARGIN+TOP_BAR_HEIGHT)
+	return Rect2(Vector2(view.x-w-float(SCREEN_MARGIN),top),Vector2(w,view.y-top-float(SCREEN_MARGIN)))
+
+## AD-289: debug stat lines (effects on dummies, combos) belong to the dev overlay only, never normal play.
+static func workshop_debug_visible(dev_overlay: bool) -> bool:
+	return dev_overlay
+
 func _fit_test_canvas() -> void:
 	if test_canvas == null or arena_area == null:
 		return
-	var area := arena_area.size
-	var factor := minf(1.0,minf(area.x/TEST_RANGE_SIZE.x,area.y/TEST_RANGE_SIZE.y))
-	var whole := floorf(TEST_RANGE_SIZE.x*factor)/TEST_RANGE_SIZE.x
-	if whole > 0.0:
-		factor = minf(factor,whole)
-	test_canvas.scale = Vector2(factor,factor)
-	test_canvas.position = ((area-TEST_RANGE_SIZE*factor)*0.5).floor()
+	if editor_open: # the editor dock narrows the arena: scale the room down to fit beside it (as before AD-289)
+		var area := arena_area.size
+		var factor := minf(1.0,minf(area.x/TEST_RANGE_SIZE.x,area.y/TEST_RANGE_SIZE.y))
+		test_canvas.scale = Vector2(factor,factor)
+		test_canvas.position = ((area-TEST_RANGE_SIZE*factor)*0.5).floor()
+		if workshop_backdrop != null:
+			workshop_backdrop.visible = test_canvas.visible
+		return
+	var off := Vector2(SCREEN_MARGIN,SCREEN_MARGIN)
+	var frame := workshop_frame(arena_area.size+off*2.0)
+	var sc := float(frame["scale"])
+	test_canvas.scale = Vector2(sc,sc)
+	test_canvas.position = (frame["room"] as Rect2).position-off
+	if workshop_backdrop != null:
+		workshop_backdrop.visible = test_canvas.visible
+		workshop_backdrop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		workshop_backdrop.queue_redraw()
+
+func _fit_workshop_panel() -> void:
+	if workshop_holder == null:
+		return
+	var r := workshop_panel_rect(size)
+	workshop_holder.position = r.position
+	workshop_holder.size = r.size
+	workshop_holder.custom_minimum_size = Vector2(r.size.x,0)
+
+## AD-289: toggles the overlay (desk interact / key); only meaningful while in the workshop.
+func toggle_workshop_panel() -> void:
+	if flow == null or flow.state != "workshop":
+		return
+	workshop_panel_open = not workshop_panel_open
+	_sync_workshop_panel()
+
+func _workshop_panel_shown() -> bool:
+	return flow != null and flow.state == "workshop" and workshop_panel_open and not editor_open and not altar_open \
+			and not (shop_overlay != null and shop_overlay.visible)
+
+func _sync_workshop_panel() -> void:
+	if workshop_holder == null:
+		return
+	workshop_holder.visible = _workshop_panel_shown()
+	_fit_workshop_panel()
+	_ensure_pad_focus()
 
 func _fit_editor_panel() -> void:
 	if editor_panel == null:
@@ -604,8 +710,7 @@ func _pause_quit() -> void:
 func _heading(parent: Node, title: String, fontsize: int = 15) -> void:
 	var label := Label.new()
 	label.text = title
-	label.add_theme_font_size_override("font_size",fontsize)
-	if fontsize>=14:
+	if fontsize>=14: # size comes from the shared pixel theme (AD-289), only the accent colour is local
 		label.add_theme_color_override("font_color",Color("#efbc65"))
 	parent.add_child(label)
 
@@ -740,13 +845,20 @@ func _input(event: InputEvent) -> void:
 		open_loadout_view()
 	elif _reward_index(event) >= 0 and altar_open and _reward_index(event) < flow.altar_options.size():
 		_pick_reward(_reward_index(event))
+	elif event.is_action_pressed("workshop_panel"):
+		toggle_workshop_panel()
 	elif event.is_action_pressed("interact"):
 		if altar_open:
 			_set_altar_open(false)
 		elif _shrine_prompt_text() != "":
 			_shrine_interact()
+		elif flow.state == "workshop" and flow.range_sim != null and TestCanvas.desk_in_range(flow.range_sim.actor.position,TEST_RANGE_SIZE):
+			toggle_workshop_panel()
 		else:
 			_exit()
+	elif event.is_action_pressed("pause") and workshop_panel_open and workshop_holder != null and workshop_holder.visible:
+		workshop_panel_open = false
+		_sync_workshop_panel()
 	elif event.is_action_pressed("pause") and altar_open:
 		_set_altar_open(false)
 	elif event.is_action_pressed("pause") and shop_overlay.visible:
@@ -998,6 +1110,7 @@ func _redraw_panel() -> void:
 	test_canvas.visible = flow.mode == "workshop"
 	test_canvas.runner = flow.range_sim
 	test_canvas.door_at = desk_door_position() if flow.prelude else Vector2.INF
+	test_canvas.interact_key = InputActions.action_text("interact")
 	test_canvas.door_open = flow.prelude and (not flow.prelude_required() or flow.prelude_ready())
 	loadout_view_button.visible = flow.state == "cleared"
 	if flow.state != "cleared":
@@ -1014,7 +1127,8 @@ func _redraw_panel() -> void:
 	var in_summary: bool = flow.state in ["dead","won"]
 	var reward_choice: bool = flow.state == "cleared" and flow.room.values["type"] != "boss" and not flow.reward_collected
 	var in_workshop: bool = flow.state == "workshop"
-	workshop_holder.visible = in_workshop and not editor_open and not altar_open
+	if not in_workshop: workshop_panel_open = false
+	workshop_holder.visible = in_workshop and workshop_panel_open and not editor_open and not altar_open
 	var shrine_room: bool = in_workshop and not flow.shrine_objects().is_empty()
 	if not shrine_room or flow.altar_taken:
 		altar_open = false
@@ -1194,11 +1308,14 @@ func _rune_label(id: String) -> String:
 	return id if text == key else text
 
 func _sync_shop() -> void:
+	if test_canvas != null:
+		test_canvas.shop_open = shop_open and flow != null and flow.state == "workshop"
+		test_canvas.queue_redraw()
 	if shop_overlay != null:
 		shop_overlay.visible = shop_open and flow != null and flow.state == "workshop" and not editor_open
 		shop_overlay.focus_default()
 	if workshop_holder != null and flow != null:
-		workshop_holder.visible = flow.state == "workshop" and not editor_open and not altar_open and not (shop_overlay != null and shop_overlay.visible)
+		workshop_holder.visible = _workshop_panel_shown()
 	if editor_dock != null:
 		editor_dock.visible = editor_open
 		_ensure_pad_focus()
@@ -1371,7 +1488,8 @@ func _update_labels() -> void:
 			for state_id in item["states"]:
 				if state_id not in statuses:
 					statuses.append(state_id)
-		test_text = (tr("run.test.line1")+"\n"+tr("run.test.line2")+"\n"+tr("run.test.line3")) % [
+		if workshop_debug_visible(dev_panel != null and dev_panel.visible):
+			test_text = (tr("run.test.line1")+"\n"+tr("run.test.line2")+"\n"+tr("run.test.line3")) % [
 			flow.range_sim.total_hit_count,flow.range_sim.queue.active_effect_count(),flow.range_sim.mana,
 			",".join(statuses),reactions,triggers,caps]
 	info.text = test_text
@@ -1420,6 +1538,9 @@ func _update_labels() -> void:
 	if editor_open: # the docked editor owns the top-right; toasts must not cover its heading
 		tip_panel.visible = false
 		notice_panel.visible = false
+	# AD-289: in the workshop the room title shares the banner strip; a toast replaces it instead of overlapping it
+	if flow != null and flow.mode == "workshop" and objective_panel != null and not (arena_canvas != null and arena_canvas.visible):
+		objective_panel.modulate.a = 0.0 if (tip_panel.visible or notice_panel.visible) else 1.0
 
 ## Compact top-left objective: room display name + goal for the current state, then the coin count.
 func _update_objective() -> void:
@@ -1551,86 +1672,47 @@ func _build_summary_panel() -> void:
 	elif _death_card_until_ms < 0:
 		_death_card_until_ms = Time.get_ticks_msec()+int(round(flow.death_card_seconds()*1000.0))
 	var o: Overlay = summary_overlay
+	# AD-279: keep the focused button across rebuilds (the Scriptorium close, death-card expiry), else Run again.
+	var focused := ""
+	var owner = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if owner != null and o.content.is_ancestor_of(owner):
+		focused = str(owner.name)
 	o.begin("summary_win" if won else "summary_lose")
-	o.frame("panel","ad_ui_panel_large",o.rect_of("panel"))
-	o.picture("title_header",SkinA.region("ad_ui_header"),o.rect_of("title_header"))
-	var panel: Dictionary = o.rect_of("panel")
-	var column := {"x":panel["x"],"w":panel["w"]}
-	var span := func(id: String, height: float = 7.0) -> Dictionary: return {"x":column["x"],"y":o.rect_of(id)["y"],"w":column["w"],"h":height}
-	o.text("title",tr("run.summary.title_win" if won else "run.summary.title_lose"),span.call("title"),"selected",HORIZONTAL_ALIGNMENT_CENTER)
-	o.text("result",tr("run.summary.victory" if won else "run.summary.defeated"),span.call("result",14.0),"selected",HORIZONTAL_ALIGNMENT_CENTER,1,14)
-	var stage := int(flow.room.values.get("stage",0))+1
-	o.text("result_sub",tr("run.summary.sub_win") if won else _death_card_text(),span.call("result_sub"),"normal",HORIZONTAL_ALIGNMENT_CENTER)
-	o.frame("stats","ad_ui_panel_inset",o.rect_of("stats"))
-	var seconds := int(stats["seconds"])
-	var rows: Array = []
-	if flow.room.values.has("stage"):
-		rows.append(["run.summary.l_stage","%d" % stage])
-	rows.append_array([["run.summary.l_rooms","%d" % int(stats["rooms_cleared"])],["run.summary.l_time","%d:%02d" % [seconds/60,seconds%60]],
-		["run.summary.l_kills","%d" % int(stats["kills"])],["run.summary.l_spells","%d" % int(stats["spells_used"])],
-		["run.summary.l_coins","%d" % flow.run.currency]])
-	for i in rows.size():
-		if not o.has_widget("st%d_l" % i):
-			break
-		o.text("st%d_l" % i,tr(rows[i][0]),o.rect_of("st%d_l" % i),"disabled")
-		o.text("st%d_v" % i,rows[i][1],o.rect_of("st%d_v" % i),"selected")
-	# AD-270: the band between the stats frame and the seed row (old discoveries header, never drawn) holds the run summary lines.
-	var sm: Dictionary = RunSummary.build(flow.run,flow.summary(),flow.death_card())
-	var dmg_parts: Array = []
-	for el in sm["damage_by_element"]:
-		dmg_parts.append("%s %d" % [str(el).to_upper(),int(round(float(sm["damage_by_element"][el])))])
-	var band := func(id: String, y: float) -> Dictionary: return {"x":float(column["x"])+8.0,"y":y,"w":float(column["w"])-16.0,"h":7.0}
-	o.text("sum_damage",(tr("run.summary.l_damage")+": "+("  ".join(dmg_parts) if not dmg_parts.is_empty() else "-")).to_upper(),band.call("sum_damage",230.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
-	var combos_line := "%s: %d (CONDUCT %d SHATTER %d)   %s: %d" % [tr("run.summary.l_combos"),int(sm["combos_landed_total"]),int(sm["conduct"]),int(sm["shatter"]),tr("run.summary.l_best_hit"),int(round(float(sm["best_hit"])))]
-	o.text("sum_combos",combos_line.to_upper(),band.call("sum_combos",239.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
-	var coins_line := "%s %d   %s %d" % [tr("run.summary.l_coins_earned"),int(sm["coins_earned"]),tr("run.summary.l_coins_spent"),int(sm["coins_spent"])]
-	o.text("sum_coins",coins_line.to_upper(),band.call("sum_coins",248.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
-	o.text("combo_stats",(tr("run.summary.combo_stats") % [int(stats["reactions_triggered"]),int(stats["elements_used"]),int(stats["spells_crafted"])]).to_upper(),band.call("combo_stats",257.0),"normal",HORIZONTAL_ALIGNMENT_CENTER)
-	if str(sm["tip_key"]) != "":
-		o.text("sum_tip",(tr("run.summary.tip_header")+": "+tr(str(sm["tip_key"]))).to_upper(),band.call("sum_tip",264.0),"selected",HORIZONTAL_ALIGNMENT_CENTER)
-	o.frame("hdr_loadout","ad_ui_header_small",o.rect_of("hdr_loadout"))
-	o.text("label_loadout",tr("run.summary.loadout"),_band(o,"hdr_loadout","label_21"),"selected",HORIZONTAL_ALIGNMENT_CENTER)
-	for i in 4:
-		var n := i+1
-		var view: Dictionary = portrait_hud.slot_view(i)
-		var filled: bool = not view.is_empty() and not view["empty"]
-		o.picture("spell_%d" % n,SkinA.region("ad_ui_slot24_ready" if filled else "ad_ui_slot24_empty"),o.rect_of("spell_%d" % n))
-		if not filled:
-			continue
-		var ir: Array = o.widgets["spell_%d" % n]["icon_rect"]
-		o.picture("spell_%d_icon" % n,_rune_art("essence."+str(view["element"])),{"x":ir[0],"y":ir[1],"w":ir[2],"h":ir[3]})
-		o.text("spell_key_%d" % n,str(view["key_label"]),o.rect_of("spell_key_%d" % n),"hover")
-		o.text("spell_nm_%d" % n,str(view["name"]).to_upper(),o.rect_of("spell_nm_%d" % n),"normal")
-	var held: Array = flow.run.artifacts
-	for i in held.size():
-		var id := "art_%d" % (i+1)
-		if not o.has_widget(id):
-			break
-		o.picture(id,SkinA.region("ad_ui_slot24_ready"),o.rect_of(id))
-		var ar: Array = o.widgets[id]["icon_rect"]
-		o.picture(id+"_icon",SkinA.icon_or_mvp("upgrade"),{"x":ar[0],"y":ar[1],"w":ar[2],"h":ar[3]})
-	o.text("seed",(tr("run.summary.seed") % int(stats["seed"])).to_upper(),o.rect_of("seed"),"normal")
+	o.backdrop.visible = false # the view brings its own dim
+	o.content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var sm: Dictionary = RunSummary.build(flow.run,stats,flow.death_card())
+	var card: Dictionary = {} if won else flow.death_card()
+	sm["kills"] = int(stats["kills"])
+	sm["spells_used"] = int(stats["spells_used"])
+	sm["map"] = tr("run.summary.map") % [int(flow.death_card()["stage"]),tr("run.death_card.room") % int(flow.death_card()["room_reached"])]
+	var footer: Array = [(tr("run.summary.seed") % int(stats["seed"])).to_upper()]
 	if save != null:
-		# AD-233: ink line shares the seed row (the seed label is only 84 wide), no layout change.
-		var seed_rect: Dictionary = o.rect_of("seed")
-		o.text("ink",(tr("run.summary.ink") % [int(stats.get("ink_earned",0)),save.ink()]).to_upper(),
-			{"x":float(seed_rect["x"])+88.0,"y":seed_rect["y"],"w":float(o.rect_of("milestone")["w"])-88.0,"h":seed_rect["h"]},"selected",HORIZONTAL_ALIGNMENT_RIGHT)
+		footer.append((tr("run.summary.ink") % [int(stats.get("ink_earned",0)),save.ink()]).to_upper()) # AD-233
 		var totals: Dictionary = save.stats()
 		var best: float = totals["best_time_seconds"]
-		o.text("totals",(tr("run.summary.totals") % [totals["runs"],totals["wins"],
-			("%d:%02d" % [int(best)/60,int(best)%60]) if best >= 0.0 else "--"]).to_upper(),o.rect_of("milestone"),"disabled")
-	var layout_ids: Array = ["btn_new_run","btn_compendium","btn_main_menu"] if won else ["btn_retry_seed","btn_new_run","btn_main_menu"]
-	# The win layout's middle slot (Compendium) keeps the run's Retry same seed action; the lose layout already has it.
-	summary_retry_button = o.button("btn_retry_seed",tr("run.btn.retry").to_upper(),func(): _retry_same_seed(),o.rect_of(layout_ids[1] if won else "btn_retry_seed"))
-	if won:
-		summary_new_seed_button = o.button("btn_new_run",tr("run.btn.new_seed").to_upper(),func(): _new_seed(),o.rect_of("btn_new_run"))
-	else:
-		summary_new_seed_button = o.button("btn_new_run",tr("run.btn.run_again").to_upper(),func(): _run_again(),o.rect_of("btn_new_run"))
-	summary_title_button = o.button("btn_main_menu",tr("run.btn.title").to_upper(),func(): _to_title(),{},"ui.cancel")
-	# AD-234: the layouts have no spare slot; a short button under the row, inside the panel (panel bottom 350, row ends 330).
-	summary_scriptorium_button = o.button("btn_scriptorium",tr("run.btn.scriptorium").to_upper(),_open_scriptorium,{"x":148.0,"y":332.0,"w":108.0,"h":13.0})
-	o.finish(["btn_new_run","btn_retry_seed","btn_main_menu","btn_scriptorium"])
-	if not won and summary_new_seed_button != null:
+		footer.append((tr("run.summary.totals") % [totals["runs"],totals["wins"],
+			("%d:%02d" % [int(best)/60,int(best)%60]) if best >= 0.0 else "--"]).to_upper())
+	var labels := {"rooms_cleared":tr("run.summary.l_rooms"),"time":tr("run.summary.l_time"),"coins":tr("run.summary.l_coins_earned"),
+		"best_hit":tr("run.summary.l_best_hit"),"combos":tr("run.summary.l_combos"),"damage":tr("run.summary.l_damage"),
+		"kills":tr("run.summary.l_kills"),"spells":tr("run.summary.l_spells")}
+	var opts := {"director":_director,"labels":labels,"run_again_text":(tr("run.btn.new_seed") if won else tr("run.btn.run_again")).to_upper(),
+		"menu_text":tr("run.btn.menu").to_upper(),"retry_text":tr("run.btn.retry").to_upper(),"scriptorium_text":tr("run.btn.scriptorium").to_upper(),
+		"on_run_again":(func(): _new_seed()) if won else (func(): _run_again()),"on_menu":func(): _to_title(),
+		"on_retry":func(): _retry_same_seed(),"on_scriptorium":_open_scriptorium,"footer":"   ".join(footer)}
+	var view: Control = RunSummary.build_view(sm,won,card,Vector2i(get_viewport_rect().size),opts)
+	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	o.content.add_child(view)
+	summary_new_seed_button = view.find_child("RunAgainButton",true,false)
+	summary_title_button = view.find_child("MenuButton",true,false)
+	summary_retry_button = view.find_child("RetryButton",true,false)
+	summary_scriptorium_button = view.find_child("ScriptoriumButton",true,false)
+	for pair in [["btn_new_run",summary_new_seed_button],["btn_main_menu",summary_title_button],["btn_retry_seed",summary_retry_button],["btn_scriptorium",summary_scriptorium_button]]:
+		if pair[1] != null:
+			o.buttons[pair[0]] = pair[1]
+	var restore: Node = view.find_child(focused,true,false) if focused != "" else null
+	if restore is Button:
+		restore.grab_focus()
+	elif summary_new_seed_button != null:
 		summary_new_seed_button.grab_focus() # AD-269: Run again is the default focus (keyboard and gamepad)
 
 ## AD-234: Scriptorium overlay above the run summary; closing returns focus to the summary button and refreshes the Ink line.

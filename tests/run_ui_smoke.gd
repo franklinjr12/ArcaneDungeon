@@ -317,6 +317,7 @@ func _run() -> void:
 	run.run.currency = coins_start # keep later guide/telemetry checks on the original economy
 	control._redraw_panel()
 	control.shop_close_button.emit_signal("pressed") # AD-153: the merchant is a modal; the player leaves it before editing
+	control.toggle_workshop_panel() # AD-289: the side panel is an on-demand overlay, so open it before the editor hides it
 	control._open_editor(1)
 	expect(control.editor_open and control.editor_panel.visible,"structured editor panel opens")
 	expect(not (control.editor_panel.get_parent() is CenterContainer),"AD-093 editor is docked, not centred")
@@ -449,7 +450,7 @@ func _run() -> void:
 	control._test_click(run.range_sim.actor.position+Vector2(200,0),MOUSE_BUTTON_LEFT)
 	expect(run.range_sim.active.size()>0,"workshop test click spawns compiled spell")
 	control._redraw_panel()
-	expect(control.info.text.contains("Triggers"),"testing HUD contains trigger/reaction/status feedback")
+	expect(not control.info.text.contains("Chain procs"),"AD-289 debug test readout hidden in normal play (dev overlay only)")
 	var mage0: Vector2 = run.range_sim.actor.position
 	control._move_test_mage(Vector2.RIGHT)
 	expect(run.range_sim.actor.position.x > mage0.x,"workshop WASD moves the visible test-range mage")

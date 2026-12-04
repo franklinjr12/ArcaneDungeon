@@ -414,6 +414,111 @@
     }
    }
   },
+  "ad_dec_mat_practice7": {
+   "canvas": [
+    160,
+    48
+   ],
+   "category": "dec",
+   "id": "AD-288-ad_dec_mat_practice7",
+   "json": "res://art/export/dec/ad_dec_mat_practice7.json",
+   "pivot": [
+    0,
+    47
+   ],
+   "png": "res://art/export/dec/ad_dec_mat_practice7.png",
+   "row": "AD-288",
+   "slices": {
+    "idol_row": {
+     "h": 1,
+     "w": 121,
+     "x": 13,
+     "y": 24
+    },
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 0,
+     "y": 47
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      100
+     ],
+     "to": 0
+    }
+   }
+  },
+  "ad_dec_rug_rune_desk": {
+   "canvas": [
+    96,
+    96
+   ],
+   "category": "dec",
+   "id": "AD-288-ad_dec_rug_rune_desk",
+   "json": "res://art/export/dec/ad_dec_rug_rune_desk.json",
+   "pivot": [
+    48,
+    95
+   ],
+   "png": "res://art/export/dec/ad_dec_rug_rune_desk.png",
+   "row": "AD-288",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 48,
+     "y": 95
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      100
+     ],
+     "to": 0
+    }
+   }
+  },
+  "ad_dec_rug_trade": {
+   "canvas": [
+    112,
+    64
+   ],
+   "category": "dec",
+   "id": "AD-288-ad_dec_rug_trade",
+   "json": "res://art/export/dec/ad_dec_rug_trade.json",
+   "pivot": [
+    56,
+    63
+   ],
+   "png": "res://art/export/dec/ad_dec_rug_trade.png",
+   "row": "AD-288",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 56,
+     "y": 63
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      100
+     ],
+     "to": 0
+    }
+   }
+  },
   "ad_enm_ash_censer": {
    "canvas": [
     32,
@@ -1895,6 +2000,105 @@
     }
    }
   },
+  "ad_fx_contact_shadow_1t": {
+   "canvas": [
+    16,
+    16
+   ],
+   "category": "fx",
+   "id": "AD-288-ad_fx_contact_shadow_1t",
+   "json": "res://art/export/fx/ad_fx_contact_shadow_1t.json",
+   "pivot": [
+    8,
+    11
+   ],
+   "png": "res://art/export/fx/ad_fx_contact_shadow_1t.png",
+   "row": "AD-288",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 8,
+     "y": 11
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      100
+     ],
+     "to": 0
+    }
+   }
+  },
+  "ad_fx_contact_shadow_2t": {
+   "canvas": [
+    32,
+    16
+   ],
+   "category": "fx",
+   "id": "AD-288-ad_fx_contact_shadow_2t",
+   "json": "res://art/export/fx/ad_fx_contact_shadow_2t.json",
+   "pivot": [
+    16,
+    10
+   ],
+   "png": "res://art/export/fx/ad_fx_contact_shadow_2t.png",
+   "row": "AD-288",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 16,
+     "y": 10
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      100
+     ],
+     "to": 0
+    }
+   }
+  },
+  "ad_fx_contact_shadow_3t": {
+   "canvas": [
+    48,
+    16
+   ],
+   "category": "fx",
+   "id": "AD-288-ad_fx_contact_shadow_3t",
+   "json": "res://art/export/fx/ad_fx_contact_shadow_3t.json",
+   "pivot": [
+    24,
+    9
+   ],
+   "png": "res://art/export/fx/ad_fx_contact_shadow_3t.png",
+   "row": "AD-288",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 24,
+     "y": 9
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      100
+     ],
+     "to": 0
+    }
+   }
+  },
   "ad_fx_cookie_boss_key": {
    "canvas": [
     256,
@@ -3330,15 +3534,17 @@
      "to": 3
     },
     "talk": {
-     "frames": 4,
+     "frames": 6,
      "from": 4,
      "ms": [
-      120,
-      120,
-      120,
-      120
+      125,
+      125,
+      125,
+      125,
+      125,
+      125
      ],
-     "to": 7
+     "to": 9
     }
    }
   },
@@ -4895,6 +5101,45 @@
     }
    }
   },
+  "ad_prp_crate_cluster": {
+   "canvas": [
+    32,
+    32
+   ],
+   "category": "prp",
+   "id": "AD-281-ad_prp_crate_cluster",
+   "json": "res://art/export/prp/ad_prp_crate_cluster.json",
+   "pivot": [
+    16,
+    30
+   ],
+   "png": "res://art/export/prp/ad_prp_crate_cluster.png",
+   "row": "AD-281",
+   "slices": {
+    "hurtbox": {
+     "h": 27,
+     "w": 30,
+     "x": 1,
+     "y": 3
+    },
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 16,
+     "y": 30
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      1000
+     ],
+     "to": 0
+    }
+   }
+  },
   "ad_prp_exit_portal": {
    "canvas": [
     32,
@@ -5035,6 +5280,108 @@
       130
      ],
      "to": 6
+    }
+   }
+  },
+  "ad_prp_notice_board": {
+   "canvas": [
+    32,
+    32
+   ],
+   "category": "prp",
+   "id": "AD-281-ad_prp_notice_board",
+   "json": "res://art/export/prp/ad_prp_notice_board.json",
+   "pivot": [
+    16,
+    31
+   ],
+   "png": "res://art/export/prp/ad_prp_notice_board.png",
+   "row": "AD-281",
+   "slices": {
+    "interact_zone": {
+     "h": 24,
+     "w": 40,
+     "x": -4,
+     "y": 24
+    },
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 16,
+     "y": 31
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      1000
+     ],
+     "to": 0
+    }
+   }
+  },
+  "ad_prp_practice_mat": {
+   "canvas": [
+    48,
+    32
+   ],
+   "category": "prp",
+   "id": "AD-281-ad_prp_practice_mat",
+   "json": "res://art/export/prp/ad_prp_practice_mat.json",
+   "pivot": [
+    0,
+    31
+   ],
+   "png": "res://art/export/prp/ad_prp_practice_mat.png",
+   "row": "AD-281",
+   "slices": {
+    "idol_row": {
+     "h": 1,
+     "w": 144,
+     "x": 0,
+     "y": 12
+    },
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 0,
+     "y": 31
+    }
+   },
+   "tags": {
+    "end_e": {
+     "frames": 1,
+     "from": 2,
+     "ms": [
+      1000
+     ],
+     "to": 2
+    },
+    "end_w": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      1000
+     ],
+     "to": 0
+    },
+    "mid": {
+     "frames": 1,
+     "from": 1,
+     "ms": [
+      1000
+     ],
+     "to": 1
+    },
+    "ring": {
+     "frames": 1,
+     "from": 3,
+     "ms": [
+      1000
+     ],
+     "to": 3
     }
    }
   },
@@ -5289,6 +5636,81 @@
       1000
      ],
      "to": 5
+    }
+   }
+  },
+  "ad_prp_rug_workshop": {
+   "canvas": [
+    32,
+    48
+   ],
+   "category": "prp",
+   "id": "AD-281-ad_prp_rug_workshop",
+   "json": "res://art/export/prp/ad_prp_rug_workshop.json",
+   "pivot": [
+    16,
+    47
+   ],
+   "png": "res://art/export/prp/ad_prp_rug_workshop.png",
+   "row": "AD-281",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 16,
+     "y": 47
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      1000
+     ],
+     "to": 0
+    }
+   }
+  },
+  "ad_prp_rune_lamp": {
+   "canvas": [
+    32,
+    32
+   ],
+   "category": "prp",
+   "glow": "res://art/export/prp/ad_prp_rune_lamp_glow.png",
+   "id": "AD-281-ad_prp_rune_lamp",
+   "json": "res://art/export/prp/ad_prp_rune_lamp.json",
+   "pivot": [
+    16,
+    30
+   ],
+   "png": "res://art/export/prp/ad_prp_rune_lamp.png",
+   "row": "AD-281",
+   "slices": {
+    "hurtbox": {
+     "h": 27,
+     "w": 12,
+     "x": 10,
+     "y": 4
+    },
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 16,
+     "y": 30
+    }
+   },
+   "tags": {
+    "loop": {
+     "frames": 3,
+     "from": 0,
+     "ms": [
+      110,
+      90,
+      130
+     ],
+     "to": 2
     }
    }
   },
@@ -5730,6 +6152,64 @@
     }
    }
   },
+  "ad_prp_sigil_desk": {
+   "canvas": [
+    48,
+    32
+   ],
+   "category": "prp",
+   "glow": "res://art/export/prp/ad_prp_sigil_desk_glow.png",
+   "id": "AD-281-ad_prp_sigil_desk",
+   "json": "res://art/export/prp/ad_prp_sigil_desk.json",
+   "pivot": [
+    24,
+    30
+   ],
+   "png": "res://art/export/prp/ad_prp_sigil_desk.png",
+   "row": "AD-281",
+   "slices": {
+    "hurtbox": {
+     "h": 24,
+     "w": 44,
+     "x": 2,
+     "y": 6
+    },
+    "interact_zone": {
+     "h": 40,
+     "w": 60,
+     "x": -6,
+     "y": 4
+    },
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 24,
+     "y": 30
+    }
+   },
+   "tags": {
+    "idle": {
+     "frames": 3,
+     "from": 0,
+     "ms": [
+      160,
+      160,
+      160
+     ],
+     "to": 2
+    },
+    "interact": {
+     "frames": 3,
+     "from": 3,
+     "ms": [
+      120,
+      120,
+      120
+     ],
+     "to": 5
+    }
+   }
+  },
   "ad_prp_spell_lectern": {
    "canvas": [
     32,
@@ -5769,6 +6249,53 @@
       150
      ],
      "to": 3
+    }
+   }
+  },
+  "ad_prp_target_post": {
+   "canvas": [
+    8,
+    12
+   ],
+   "category": "prp",
+   "id": "AD-281-ad_prp_target_post",
+   "json": "res://art/export/prp/ad_prp_target_post.json",
+   "pivot": [
+    4,
+    11
+   ],
+   "png": "res://art/export/prp/ad_prp_target_post.png",
+   "row": "AD-281",
+   "slices": {
+    "glyph_area": {
+     "h": 5,
+     "w": 6,
+     "x": 1,
+     "y": 1
+    },
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 4,
+     "y": 11
+    }
+   },
+   "tags": {
+    "idle": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      1000
+     ],
+     "to": 0
+    },
+    "lit": {
+     "frames": 1,
+     "from": 1,
+     "ms": [
+      1000
+     ],
+     "to": 1
     }
    }
   },
@@ -5956,6 +6483,147 @@
       200
      ],
      "to": 5
+    }
+   }
+  },
+  "ad_prp_wall_shelf_a": {
+   "canvas": [
+    32,
+    16
+   ],
+   "category": "prp",
+   "id": "AD-281-ad_prp_wall_shelf_a",
+   "json": "res://art/export/prp/ad_prp_wall_shelf_a.json",
+   "pivot": [
+    16,
+    15
+   ],
+   "png": "res://art/export/prp/ad_prp_wall_shelf_a.png",
+   "row": "AD-281",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 16,
+     "y": 15
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      1000
+     ],
+     "to": 0
+    }
+   }
+  },
+  "ad_prp_wall_shelf_b": {
+   "canvas": [
+    32,
+    16
+   ],
+   "category": "prp",
+   "id": "AD-281-ad_prp_wall_shelf_b",
+   "json": "res://art/export/prp/ad_prp_wall_shelf_b.json",
+   "pivot": [
+    16,
+    15
+   ],
+   "png": "res://art/export/prp/ad_prp_wall_shelf_b.png",
+   "row": "AD-281",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 16,
+     "y": 15
+    }
+   },
+   "tags": {
+    "static": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      1000
+     ],
+     "to": 0
+    }
+   }
+  },
+  "ad_prp_workshop_door_side": {
+   "canvas": [
+    32,
+    48
+   ],
+   "category": "prp",
+   "id": "AD-288-ad_prp_workshop_door_side",
+   "json": "res://art/export/prp/ad_prp_workshop_door_side.json",
+   "pivot": [
+    24,
+    47
+   ],
+   "png": "res://art/export/prp/ad_prp_workshop_door_side.png",
+   "row": "AD-288",
+   "slices": {
+    "exit_trigger": {
+     "h": 32,
+     "w": 15,
+     "x": 17,
+     "y": 8
+    },
+    "interact_zone": {
+     "h": 32,
+     "w": 20,
+     "x": 0,
+     "y": 8
+    },
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 24,
+     "y": 47
+    },
+    "wall_column_east": {
+     "h": 48,
+     "w": 16,
+     "x": 16,
+     "y": 0
+    }
+   },
+   "tags": {
+    "east_closed": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      100
+     ],
+     "to": 0
+    },
+    "east_open": {
+     "frames": 1,
+     "from": 1,
+     "ms": [
+      100
+     ],
+     "to": 1
+    },
+    "west_closed": {
+     "frames": 1,
+     "from": 2,
+     "ms": [
+      100
+     ],
+     "to": 2
+    },
+    "west_open": {
+     "frames": 1,
+     "from": 3,
+     "ms": [
+      100
+     ],
+     "to": 3
     }
    }
   },
@@ -7079,6 +7747,141 @@
    "slices": {},
    "tags": {}
   },
+  "ad_til_workshop_border": {
+   "canvas": [
+    16,
+    16
+   ],
+   "category": "til",
+   "id": "AD-281-ad_til_workshop_border",
+   "json": "res://art/export/til/ad_til_workshop_border.json",
+   "pivot": [
+    0,
+    15
+   ],
+   "png": "res://art/export/til/ad_til_workshop_border.png",
+   "row": "AD-281",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 0,
+     "y": 15
+    }
+   },
+   "tags": {
+    "cap_e": {
+     "frames": 1,
+     "from": 2,
+     "ms": [
+      1000
+     ],
+     "to": 2
+    },
+    "cap_n": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      1000
+     ],
+     "to": 0
+    },
+    "cap_s": {
+     "frames": 1,
+     "from": 5,
+     "ms": [
+      1000
+     ],
+     "to": 5
+    },
+    "cap_w": {
+     "frames": 1,
+     "from": 1,
+     "ms": [
+      1000
+     ],
+     "to": 1
+    },
+    "corner_ne": {
+     "frames": 1,
+     "from": 4,
+     "ms": [
+      1000
+     ],
+     "to": 4
+    },
+    "corner_nw": {
+     "frames": 1,
+     "from": 3,
+     "ms": [
+      1000
+     ],
+     "to": 3
+    },
+    "corner_se": {
+     "frames": 1,
+     "from": 7,
+     "ms": [
+      1000
+     ],
+     "to": 7
+    },
+    "corner_sw": {
+     "frames": 1,
+     "from": 6,
+     "ms": [
+      1000
+     ],
+     "to": 6
+    },
+    "wall_upper": {
+     "frames": 2,
+     "from": 8,
+     "ms": [
+      1000,
+      1000
+     ],
+     "to": 9
+    }
+   }
+  },
+  "ad_til_workshop_floor_calm": {
+   "canvas": [
+    16,
+    16
+   ],
+   "category": "til",
+   "id": "AD-288-ad_til_workshop_floor_calm",
+   "json": "res://art/export/til/ad_til_workshop_floor_calm.json",
+   "pivot": [
+    0,
+    0
+   ],
+   "png": "res://art/export/til/ad_til_workshop_floor_calm.png",
+   "row": "AD-288",
+   "slices": {
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 0,
+     "y": 0
+    }
+   },
+   "tags": {
+    "floor": {
+     "frames": 5,
+     "from": 0,
+     "ms": [
+      100,
+      100,
+      100,
+      100,
+      100
+     ],
+     "to": 4
+    }
+   }
+  },
   "ad_ui_bar_hp": {
    "canvas": [
     16,
@@ -7458,6 +8261,53 @@
     }
    }
   },
+  "ad_ui_interact_plate": {
+   "canvas": [
+    16,
+    12
+   ],
+   "category": "ui",
+   "id": "AD-262-ad_ui_interact_plate",
+   "json": "res://art/export/ui/ad_ui_interact_plate.json",
+   "pivot": [
+    8,
+    11
+   ],
+   "png": "res://art/export/ui/ad_ui_interact_plate.png",
+   "row": "AD-262",
+   "slices": {
+    "glyph_area": {
+     "h": 6,
+     "w": 8,
+     "x": 4,
+     "y": 3
+    },
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 8,
+     "y": 11
+    }
+   },
+   "tags": {
+    "idle": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      1000
+     ],
+     "to": 0
+    },
+    "pulse": {
+     "frames": 1,
+     "from": 1,
+     "ms": [
+      120
+     ],
+     "to": 1
+    }
+   }
+  },
   "ad_ui_invalid_marker": {
    "canvas": [
     16,
@@ -7493,6 +8343,67 @@
      "ms": [
       250,
       250
+     ],
+     "to": 1
+    }
+   }
+  },
+  "ad_ui_name_plate": {
+   "canvas": [
+    16,
+    16
+   ],
+   "category": "ui",
+   "id": "AD-281-ad_ui_name_plate",
+   "json": "res://art/export/ui/ad_ui_name_plate.json",
+   "pivot": [
+    8,
+    15
+   ],
+   "png": "res://art/export/ui/ad_ui_name_plate.png",
+   "row": "AD-281",
+   "slices": {
+    "nine_slice": {
+     "h": 16,
+     "w": 16,
+     "x": 0,
+     "y": 0
+    },
+    "pivot": {
+     "h": 1,
+     "w": 1,
+     "x": 8,
+     "y": 15
+    },
+    "text_area": {
+     "h": 10,
+     "w": 10,
+     "x": 3,
+     "y": 3
+    }
+   },
+   "tags": {
+    "active": {
+     "frames": 1,
+     "from": 2,
+     "ms": [
+      1000
+     ],
+     "to": 2
+    },
+    "brass": {
+     "frames": 1,
+     "from": 0,
+     "ms": [
+      1000
+     ],
+     "to": 0
+    },
+    "hanging": {
+     "frames": 1,
+     "from": 1,
+     "ms": [
+      1000
      ],
      "to": 1
     }
@@ -10628,7 +11539,9 @@
   "AD-246",
   "AD-247",
   "AD-248",
-  "AD-262"
+  "AD-262",
+  "AD-281",
+  "AD-288"
  ],
  "version": 1
 }
